@@ -20,7 +20,7 @@ const select = vi.fn(() => ({ eq: selectEq }));
 const fromMock = vi.fn(() => ({ upsert, update, select }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({ from: fromMock }) }));
 
-const { grantCompLicence, revokeCompanyLicence, mapCompanyRowFromStripe, syncCompanySubscriptionFromStripe, createCardCheckout } =
+const { grantCompLicence, revokeCompanyLicence, mapCompanyRowFromStripe, syncCompanySubscriptionFromStripe, createCardCheckout, activateInvoiceLicence } =
   await import("./companyBilling");
 const { DIRECT_COMPANY_ID } = await import("@/lib/tenant/constants");
 
@@ -135,6 +135,67 @@ describe("syncCompanySubscriptionFromStripe", () => {
     expect(res.ok).toBe(false);
     expect(res.reason).toBe("no_company");
     expect(update).not.toHaveBeenCalled();
+  });
+
+  it("ignores a stale terminal event from a subscription the row has already replaced", async () => {
+    // Row currently points at sub_new; a late 'canceled' arrives for the old sub_old.
+    maybeSingle.mockResolvedValueOnce({ data: { status: "active", grace_until: null, stripe_subscription_id: "sub_new" } });
+    const res = await syncCompanySubscriptionFromStripe(fakeSub({ id: "sub_old", status: "canceled" }));
+    expect(res).toMatchObject({ ok: true, reason: "stale_subscription" });
+    // The live row is NOT overwritten with the dead sub's canceled state.
+    expect(update).not.toHaveBeenCalled();
+    expect(notifyCompanyPastDue).not.toHaveBeenCalled();
+  });
+
+  it("cancels the superseded subscription when a new live one takes over (after updating the row)", async () => {
+    maybeSingle.mockResolvedValueOnce({ data: { status: "active", grace_until: null, stripe_subscription_id: "sub_old" } });
+    const cancel = vi.fn().mockResolvedValue({});
+    vi.mocked(getStripe).mockReturnValue({ subscriptions: { cancel } } as unknown as Stripe);
+
+    const res = await syncCompanySubscriptionFromStripe(fakeSub({ id: "sub_new", status: "active" }));
+    expect(res.ok).toBe(true);
+
+    const payload = (update.mock.calls as unknown[][])[0][0] as Record<string, unknown>;
+    expect(payload).toMatchObject({ stripe_subscription_id: "sub_new", status: "active" });
+    expect(cancel).toHaveBeenCalledWith("sub_old");
+  });
+});
+
+describe("activateInvoiceLicence (re-activation)", () => {
+  it("cancels the previously-active subscription so the company isn't double-billed", async () => {
+    // Existing licence carries an old Stripe sub + customer.
+    const existingRow = { stripe_subscription_id: "sub_old", stripe_customer_id: "cus_co1" };
+    maybeSingle.mockResolvedValueOnce({ data: existingRow }); // getCompanyLicence (previous sub lookup)
+    maybeSingle.mockResolvedValueOnce({ data: existingRow }); // ensureCompanyCustomer
+
+    const create = vi.fn().mockResolvedValue({
+      id: "sub_new",
+      status: "active",
+      cancel_at_period_end: false,
+      items: { data: [{ current_period_end: 1_900_000_000 }] },
+    });
+    const cancel = vi.fn().mockResolvedValue({});
+    const priceCreate = vi.fn().mockResolvedValue({ id: "price_x" });
+    vi.mocked(getStripe).mockReturnValue({
+      subscriptions: { create, cancel },
+      prices: { create: priceCreate },
+    } as unknown as Stripe);
+
+    const res = await activateInvoiceLicence({
+      companyId: "co-1",
+      seats: 10,
+      perHeadPricePence: 1000,
+      interval: "month",
+      collectionMethod: "invoice",
+      companyName: "Acme Ltd",
+    });
+    expect(res.ok).toBe(true);
+
+    // New subscription created, old one cancelled, and the row holds the new id.
+    expect(create).toHaveBeenCalled();
+    expect(cancel).toHaveBeenCalledWith("sub_old");
+    const payload = (upsert.mock.calls as unknown[][])[0][0] as Record<string, unknown>;
+    expect(payload).toMatchObject({ stripe_subscription_id: "sub_new", collection_method: "invoice" });
   });
 });
 
