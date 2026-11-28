@@ -7,13 +7,17 @@ import {
   startCardCheckout,
 } from "@/lib/actions/companyBilling";
 
-const LABEL = "block text-[10px] font-extrabold uppercase tracking-[0.14em] text-muted";
+// Captions are kept to a single line (whitespace-nowrap) so all three inputs sit
+// on the same baseline — a two-line label would otherwise push its input down.
+const CAPTION = "block text-[10px] font-extrabold uppercase tracking-[0.14em] text-muted whitespace-nowrap";
 const INPUT =
   "mt-1 w-full border border-rule-border bg-transparent px-3 py-2 text-sm focus:border-foreground focus:outline-none";
-const PRIMARY =
-  "bg-brand-accent px-4 py-2.5 text-sm font-extrabold uppercase tracking-wide text-brand-accent-foreground disabled:cursor-not-allowed disabled:opacity-40";
-const SECONDARY =
-  "border border-rule-border px-4 py-2.5 text-sm font-semibold hover:bg-foreground/[0.03] disabled:cursor-not-allowed disabled:opacity-40";
+// Both activate buttons carry a 1px border (transparent on the filled one) so they
+// are exactly the same height; both use the uppercase button treatment as a pair.
+const ACT_PRIMARY =
+  "border border-transparent bg-brand-accent px-4 py-2.5 text-sm font-extrabold uppercase tracking-wide text-brand-accent-foreground disabled:cursor-not-allowed disabled:opacity-40";
+const ACT_SECONDARY =
+  "border border-rule-border px-4 py-2.5 text-sm font-extrabold uppercase tracking-wide hover:bg-foreground/[0.03] disabled:cursor-not-allowed disabled:opacity-40";
 
 /**
  * Admin Centre › Companies › Licence & billing — the activation form (Phase 2
@@ -46,7 +50,7 @@ export function CompanyBillingForm({
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <label className="block">
-          <span className={LABEL}>Seats (agreed headcount)</span>
+          <span className={CAPTION}>Agreed seats</span>
           <input
             className={INPUT}
             type="number"
@@ -59,20 +63,23 @@ export function CompanyBillingForm({
           />
         </label>
         <label className="block">
-          <span className={LABEL}>Per-head price (£)</span>
-          <input
-            className={INPUT}
-            type="number"
-            name="perHeadPricePounds"
-            min={0}
-            step="0.01"
-            value={pounds}
-            onChange={(e) => setPounds(e.target.value)}
-            required
-          />
+          <span className={CAPTION}>Per-head price</span>
+          <div className="relative mt-1">
+            <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted">£</span>
+            <input
+              className="w-full border border-rule-border bg-transparent py-2 pl-7 pr-3 text-sm focus:border-foreground focus:outline-none"
+              type="number"
+              name="perHeadPricePounds"
+              min={0}
+              step="0.01"
+              value={pounds}
+              onChange={(e) => setPounds(e.target.value)}
+              required
+            />
+          </div>
         </label>
         <label className="block">
-          <span className={LABEL}>Billing interval</span>
+          <span className={CAPTION}>Billing interval</span>
           <select
             className={INPUT}
             name="interval"
@@ -86,31 +93,34 @@ export function CompanyBillingForm({
       </div>
 
       {/* Live billed-total preview, so HQ sees the amount before activating. */}
-      <div className="flex items-baseline justify-between gap-4 border border-rule-hairline bg-foreground/[0.02] px-4 py-3">
-        <span className={LABEL}>Billed total</span>
-        <span className="text-sm">
-          <strong className="text-base">£{total.toFixed(2)}</strong> <span className="text-muted">/ {per}</span>
-          <span className="ml-2 text-xs text-muted">
+      <div className="flex items-center justify-between gap-4 border border-rule-hairline bg-foreground/[0.02] px-4 py-3">
+        <span className={CAPTION}>Billed total</span>
+        <span className="text-right leading-tight">
+          <span className="block">
+            <strong className="text-base">£{total.toFixed(2)}</strong>{" "}
+            <span className="text-sm text-muted">/ {per}</span>
+          </span>
+          <span className="mt-0.5 block text-xs text-muted">
             {seatsN} {seatsN === 1 ? "seat" : "seats"} × £{poundsN.toFixed(2)}
           </span>
         </span>
       </div>
 
-      {/* Paid activation — the two primary paths. */}
+      {/* Paid activation — the two primary paths, as a matched pair. */}
       <div className="space-y-2">
-        <p className={LABEL}>Activate a paid licence</p>
+        <p className={CAPTION}>Activate a paid licence</p>
         <div className="flex flex-wrap gap-2">
-          <button type="submit" formAction={activateInvoiceAccess} disabled={!canBill} className={PRIMARY}>
+          <button type="submit" formAction={activateInvoiceAccess} disabled={!canBill} className={ACT_PRIMARY}>
             Activate — invoice
           </button>
-          <button type="submit" formAction={startCardCheckout} disabled={!canBill} className={SECONDARY}>
-            Activate — card (Checkout)
+          <button type="submit" formAction={startCardCheckout} disabled={!canBill} className={ACT_SECONDARY}>
+            Activate — card
           </button>
         </div>
         <p className="text-xs text-muted">
           {canBill
             ? "Invoice bills via Stripe, paid on 30-day terms. Card generates a Checkout link to send to the company."
-            : "Set seats and a per-head price above £0 to activate a paid licence."}
+            : "Set agreed seats and a per-head price above £0 to activate a paid licence."}
         </p>
       </div>
 
