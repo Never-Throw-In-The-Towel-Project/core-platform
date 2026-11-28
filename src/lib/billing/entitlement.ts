@@ -2,8 +2,9 @@ import "server-only";
 import { redirect } from "next/navigation";
 import { getProfile } from "@/lib/auth/dal";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { DIRECT_COMPANY_ID } from "@/lib/tenant/constants";
-import type { Profile, Subscription } from "@/types/database";
+import type { Profile, Subscription, CompanySubscription } from "@/types/database";
 
 /**
  * The single source of truth for B2C feature access. See docs/SUBSCRIPTIONS_PLAN.md.
@@ -38,12 +39,54 @@ export function resolveEntitlement(
   return "freemium";
 }
 
-/** The current user's entitlement — reads their profile + own subscription row. */
+/**
+ * Pure company-entitlement rule (unit-tested) — Phase 2 B2B. A partner company's
+ * licence decides access for ALL its members. Fail-CLOSED: no licence row ⇒ the
+ * company isn't paying ⇒ its employees are freemium (HQ activates a licence, or a
+ * deliberate `comp` grant, to turn access on). `active`/`trialing`/`comp` → full;
+ * a cancelled licence paid through the period, or any lapse still inside the grace
+ * window the webhook stamped on `grace_until`, keeps employees on full access.
+ */
+export function resolveCompanyEntitlement(
+  sub: Pick<CompanySubscription, "status" | "current_period_end" | "grace_until"> | null
+): Entitlement {
+  if (!sub) return "freemium"; // no licence configured — fail closed
+
+  if (sub.status === "active" || sub.status === "trialing" || sub.status === "comp") return "full";
+
+  const now = Date.now();
+  // Cancelled but paid through the end of the period keeps access until then.
+  if (sub.status === "canceled" && sub.current_period_end && Date.parse(sub.current_period_end) > now) {
+    return "full";
+  }
+  // Any lapse (past_due / canceled / unpaid / paused) within the grace window the
+  // webhook stamped keeps the company's employees full; after it, freemium.
+  if (sub.grace_until && Date.parse(sub.grace_until) > now) return "full";
+
+  return "freemium";
+}
+
+/** The current user's entitlement. Staff → full; a partner-company member follows
+ *  their EMPLOYER's licence (Phase 2 B2B); a Direct member follows their own
+ *  subscription (Phase 1 B2C). */
 export async function getEntitlement(): Promise<Entitlement> {
   const profile = await getProfile();
-  // Staff + partner members never depend on a subscription — skip the lookup.
-  if (profile.role === "ntitt_admin" || profile.company_id !== DIRECT_COMPANY_ID) return "full";
+  if (profile.role === "ntitt_admin") return "full"; // staff — never gated
 
+  if (profile.company_id !== DIRECT_COMPANY_ID) {
+    // Partner company — employer-paid licensing. The company's licence decides
+    // access for every member. Read it with the SERVICE-ROLE client: employees
+    // have no RLS read on company_subscriptions, so billing stays invisible to them.
+    const admin = createAdminClient();
+    const { data } = await admin
+      .from("company_subscriptions")
+      .select("status, current_period_end, grace_until")
+      .eq("company_id", profile.company_id)
+      .maybeSingle();
+    return resolveCompanyEntitlement((data as CompanySubscription | null) ?? null);
+  }
+
+  // Direct (B2C) — the member's own subscription.
   const supabase = await createClient();
   const { data } = await supabase
     .from("subscriptions")

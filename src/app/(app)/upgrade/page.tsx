@@ -17,16 +17,51 @@ const PRIMARY =
 const SECONDARY = "border border-rule-border px-4 py-2.5 text-sm font-semibold hover:bg-foreground/[0.03]";
 
 /**
- * The paywall. Where the (gated) layout sends freemium Direct members. Full-access
- * members never see it (redirected home), so it's safe for it to live in (app).
- * Get Support stays reachable from the shared app header; Events + Settings are
- * linked below — the whole free-plan allowlist.
+ * Shown to a partner-company member whose EMPLOYER licence has lapsed or isn't set
+ * up (Phase 2 B2B). Access is employer/HQ-managed, so there's nothing for them to
+ * buy — an informational page, with Get Support + Events (the free allowlist) still
+ * reachable. Never redirect these members to /home: the gate would bounce them
+ * straight back here in a loop.
+ */
+function CompanyAccessPaused() {
+  return (
+    <div data-surface="ink" className="min-h-full bg-background text-foreground">
+      <main className="mx-auto max-w-xl px-6 py-12">
+        <h1 className="text-3xl font-extrabold tracking-tight">Your organisation&apos;s access is paused</h1>
+        <p className="mt-3 text-sm text-muted">
+          Your full NTITT access is provided through your organisation, and it&apos;s currently paused. Please
+          contact your workspace administrator or the NTITT team to restore it — your account and all your data are
+          kept exactly as they are.
+        </p>
+        <div className="mt-10 border-t border-rule-hairline pt-6">
+          <p className="text-xs text-muted">In the meantime you can still:</p>
+          <div className="mt-3 flex flex-wrap gap-4">
+            <span className="text-xs text-muted">
+              Use <strong className="text-foreground">Get support</strong> — it&apos;s always in the menu above.
+            </span>
+            <Link href="/events" className="text-xs font-extrabold uppercase tracking-wide text-brand-accent-deep">
+              View events →
+            </Link>
+          </div>
+        </div>
+      </main>
+    </div>
+  );
+}
+
+/**
+ * The paywall. Where the (gated) layout sends freemium members. Full-access members
+ * never see it (redirected home). A Direct member gets the B2C upgrade/trial flow; a
+ * partner-company member gets the employer-licence "paused" page above.
  */
 export default async function UpgradePage() {
   const profile = await getProfile();
   if ((await getEntitlement()) === "full") redirect("/home");
-  // Only Direct members can be freemium; anyone else shouldn't be here.
-  if (!(profile.role === "employee" && profile.company_id === DIRECT_COMPANY_ID)) redirect("/home");
+
+  // Partner-company member → employer-managed; no self-pay. ntitt_admins are never
+  // freemium, so only Direct employees fall through to the B2C paywall below.
+  const isDirect = profile.role === "employee" && profile.company_id === DIRECT_COMPANY_ID;
+  if (!isDirect) return <CompanyAccessPaused />;
 
   const supabase = await createClient();
   const [{ data: bcData }, { data: subData }] = await Promise.all([
