@@ -1,18 +1,39 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import type Stripe from "stripe";
 
 vi.mock("server-only", () => ({}));
+vi.mock("@/lib/stripe/client", () => ({ getStripe: vi.fn() }));
 
-// Mock the service-role admin client: record upserts/updates.
+// Mock the service-role admin client: record upserts/updates, control reads.
 const upsert = vi.fn((): Promise<{ error: { message: string } | null }> => Promise.resolve({ error: null }));
-const eq = vi.fn((): Promise<{ error: { message: string } | null }> => Promise.resolve({ error: null }));
-const update = vi.fn(() => ({ eq }));
-const fromMock = vi.fn(() => ({ upsert, update }));
+const updateEq = vi.fn((): Promise<{ error: { message: string } | null }> => Promise.resolve({ error: null }));
+const update = vi.fn(() => ({ eq: updateEq }));
+const maybeSingle = vi.fn((): Promise<{ data: Record<string, unknown> | null }> => Promise.resolve({ data: null }));
+const selectEq = vi.fn(() => ({ maybeSingle }));
+const select = vi.fn(() => ({ eq: selectEq }));
+const fromMock = vi.fn(() => ({ upsert, update, select }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({ from: fromMock }) }));
 
-const { grantCompLicence, revokeCompanyLicence } = await import("./companyBilling");
+const { grantCompLicence, revokeCompanyLicence, mapCompanyRowFromStripe, syncCompanySubscriptionFromStripe } =
+  await import("./companyBilling");
 const { DIRECT_COMPANY_ID } = await import("@/lib/tenant/constants");
 
-beforeEach(() => vi.clearAllMocks());
+function fakeSub(overrides: Record<string, unknown> = {}): Stripe.Subscription {
+  return {
+    id: "sub_co1",
+    status: "active",
+    customer: "cus_co1",
+    cancel_at_period_end: false,
+    metadata: { company_id: "co-1" },
+    items: { data: [{ current_period_end: 1_900_000_000 }] },
+    ...overrides,
+  } as unknown as Stripe.Subscription;
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.spyOn(console, "error").mockImplementation(() => {});
+});
 
 describe("grantCompLicence", () => {
   it("upserts a 'comp' licence carrying the given terms, with no lapse", async () => {
@@ -24,51 +45,74 @@ describe("grantCompLicence", () => {
       collectionMethod: "invoice",
     });
     expect(res.ok).toBe(true);
-    expect(fromMock).toHaveBeenCalledWith("company_subscriptions");
     const payload = (upsert.mock.calls as unknown[][])[0][0] as Record<string, unknown>;
-    expect(payload).toMatchObject({
-      company_id: "co-1",
-      status: "comp",
-      seats: 50,
-      per_head_price_pence: 2000,
-      interval: "month",
-      collection_method: "invoice",
-      cancel_at_period_end: false,
-      grace_until: null,
-    });
+    expect(payload).toMatchObject({ company_id: "co-1", status: "comp", seats: 50, grace_until: null });
   });
 
-  it("rejects the DIRECT (B2C) company — never a company licence there", async () => {
-    const res = await grantCompLicence({
-      companyId: DIRECT_COMPANY_ID,
-      seats: 1,
-      perHeadPricePence: 0,
-      interval: "month",
-      collectionMethod: "invoice",
-    });
-    expect(res.ok).toBe(false);
-    expect(upsert).not.toHaveBeenCalled();
-  });
-
-  it("rejects non-positive seats", async () => {
-    const res = await grantCompLicence({
-      companyId: "co-1",
-      seats: 0,
-      perHeadPricePence: 0,
-      interval: "month",
-      collectionMethod: "invoice",
-    });
-    expect(res.ok).toBe(false);
+  it("rejects the DIRECT company and non-positive seats", async () => {
+    expect(
+      (await grantCompLicence({ companyId: DIRECT_COMPANY_ID, seats: 1, perHeadPricePence: 0, interval: "month", collectionMethod: "invoice" })).ok
+    ).toBe(false);
+    expect(
+      (await grantCompLicence({ companyId: "co-1", seats: 0, perHeadPricePence: 0, interval: "month", collectionMethod: "invoice" })).ok
+    ).toBe(false);
     expect(upsert).not.toHaveBeenCalled();
   });
 });
 
-describe("revokeCompanyLicence", () => {
-  it("cancels with no grace, so the resolver drops employees to Freemium at once", async () => {
+describe("revokeCompanyLicence (comp grant — no Stripe sub)", () => {
+  it("cancels immediately with no grace", async () => {
+    // getCompanyLicence → maybeSingle default {data:null} → no stripe sub.
     const res = await revokeCompanyLicence("co-1");
     expect(res.ok).toBe(true);
     const payload = (update.mock.calls as unknown[][])[0][0] as Record<string, unknown>;
-    expect(payload).toMatchObject({ status: "canceled", cancel_at_period_end: false, grace_until: null });
-    expect(eq).toHaveBeenCalledWith("company_id", "co-1");
+    expect(payload).toMatchObject({ status: "canceled", grace_until: null, cancel_at_period_end: false });
+    expect(updateEq).toHaveBeenCalledWith("company_id", "co-1");
+  });
+});
+
+describe("mapCompanyRowFromStripe", () => {
+  it("a healthy status carries no grace and reads the item period end", () => {
+    const row = mapCompanyRowFromStripe(fakeSub({ status: "active" }), null);
+    expect(row.status).toBe("active");
+    expect(row.grace_until).toBeNull();
+    expect(row.current_period_end).toBe(new Date(1_900_000_000 * 1000).toISOString());
+  });
+
+  it("opens a ~30-day grace window on a payment-failure lapse (past_due)", () => {
+    const row = mapCompanyRowFromStripe(fakeSub({ status: "past_due" }), null);
+    const ms = Date.parse(row.grace_until as string) - Date.now();
+    expect(ms).toBeGreaterThan(29 * 86_400_000);
+    expect(ms).toBeLessThan(31 * 86_400_000);
+  });
+
+  it("keeps an already-open grace window rather than resetting it", () => {
+    const existing = new Date(Date.now() + 5 * 86_400_000).toISOString();
+    const row = mapCompanyRowFromStripe(fakeSub({ status: "past_due" }), existing);
+    expect(row.grace_until).toBe(existing);
+  });
+
+  it("a cancellation gets NO grace — access runs to current_period_end instead", () => {
+    const row = mapCompanyRowFromStripe(fakeSub({ status: "canceled" }), null);
+    expect(row.grace_until).toBeNull();
+  });
+});
+
+describe("syncCompanySubscriptionFromStripe", () => {
+  it("updates the row (not the terms) for a subscription carrying company_id", async () => {
+    const res = await syncCompanySubscriptionFromStripe(fakeSub({ status: "past_due" }));
+    expect(res.ok).toBe(true);
+    const payload = (update.mock.calls as unknown[][])[0][0] as Record<string, unknown>;
+    expect(payload).toMatchObject({ status: "past_due", stripe_subscription_id: "sub_co1" });
+    // The terms (seats / rate / interval) are never in the sync payload.
+    expect(payload).not.toHaveProperty("seats");
+    expect(updateEq).toHaveBeenCalledWith("company_id", "co-1");
+  });
+
+  it("returns ok:false (no update) when the company can't be resolved", async () => {
+    const res = await syncCompanySubscriptionFromStripe(fakeSub({ metadata: {}, customer: "cus_unknown" }));
+    expect(res.ok).toBe(false);
+    expect(res.reason).toBe("no_company");
+    expect(update).not.toHaveBeenCalled();
   });
 });

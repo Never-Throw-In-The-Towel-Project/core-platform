@@ -1,19 +1,32 @@
 import "server-only";
+import type Stripe from "stripe";
+import { getStripe } from "@/lib/stripe/client";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { DIRECT_COMPANY_ID } from "@/lib/tenant/constants";
 import type { CompanySubscription, CollectionMethod } from "@/types/database";
 
 /**
- * HQ-side company-licence management (Phase 2 B2B — B3). All service-role (the
- * Admin Centre is ntitt_admin-only; company_subscriptions is member-read-only).
+ * HQ-side company-licence management (Phase 2 B2B). All service-role (the Admin
+ * Centre is ntitt_admin-only; company_subscriptions is member-read-only).
  *
- * B3 ships the COMPLIMENTARY ('comp') activation + revoke — enough for HQ to turn
- * a partner company's access on (pilots / grandfathered partners) and off. It
- * records the intended commercial terms (seats / per-head rate / interval /
- * method) so that converting a comp grant to a PAID Stripe subscription (invoice
- * or card) in B4 reuses them. The live Stripe object creation + webhook sync are
- * B4; nothing here touches Stripe.
+ *   B3 — complimentary ('comp') activation + revoke.
+ *   B4 — PAID licensing via Stripe (invoice or card) + the webhook sync.
+ *
+ * The commercial terms (seats / per-head rate / interval) are OURS; we model them
+ * in Stripe as a Price (unit_amount = per-head) × quantity (= seats). Entitlement
+ * is granted by the resolver reading `status` / `grace_until`, synced from Stripe
+ * ONLY via the webhook (lib caller: src/app/api/stripe/webhook).
  */
+
+const CURRENCY = "gbp";
+const INVOICE_DAYS_UNTIL_DUE = 30;
+const GRACE_DAYS = 30;
+const DAY_MS = 86_400_000;
+
+// A PAYMENT-FAILURE lapse opens the 30-day grace window. A deliberate cancellation
+// is NOT here: access then runs to current_period_end (the resolver handles that),
+// which also avoids a manual-revoke ↔ webhook fight over grace.
+const GRACE_STATUSES = new Set(["past_due", "unpaid"]);
 
 export async function getCompanyLicence(companyId: string): Promise<CompanySubscription | null> {
   const admin = createAdminClient();
@@ -33,19 +46,22 @@ export type CompanyTerms = {
   collectionMethod: CollectionMethod;
 };
 
+/** Shared validation. Returns an error code, or null when the terms are valid. */
+function validateTerms(input: CompanyTerms): string | null {
+  if (!input.companyId || input.companyId === DIRECT_COMPANY_ID) return "invalid_company";
+  if (!Number.isInteger(input.seats) || input.seats <= 0) return "invalid_seats";
+  if (!Number.isInteger(input.perHeadPricePence) || input.perHeadPricePence < 0) return "invalid_price";
+  return null;
+}
+
 /**
  * Grant a company COMPLIMENTARY full access (status 'comp' — HQ's free grant, no
- * Stripe). Records the intended terms for a later paid conversion. Idempotent
- * upsert by company_id; clears any prior lapse (grace/cancel) so re-granting fully
- * restores access. Rejects the DIRECT (B2C) company — its members are billed
- * individually (the DB CHECK enforces this too).
+ * Stripe). Records the terms for a later paid conversion. Idempotent upsert;
+ * clears any prior lapse so re-granting fully restores access.
  */
 export async function grantCompLicence(input: CompanyTerms): Promise<{ ok: boolean; error?: string }> {
-  if (!input.companyId || input.companyId === DIRECT_COMPANY_ID) return { ok: false, error: "invalid_company" };
-  if (!Number.isInteger(input.seats) || input.seats <= 0) return { ok: false, error: "invalid_seats" };
-  if (!Number.isInteger(input.perHeadPricePence) || input.perHeadPricePence < 0) {
-    return { ok: false, error: "invalid_price" };
-  }
+  const guard = validateTerms(input);
+  if (guard) return { ok: false, error: guard };
 
   const admin = createAdminClient();
   const { error } = await admin.from("company_subscriptions").upsert(
@@ -67,23 +83,240 @@ export async function grantCompLicence(input: CompanyTerms): Promise<{ ok: boole
 }
 
 /**
- * Revoke a company's licence: status 'canceled', no grace, so the resolver drops
- * its employees to Freemium immediately (account + data always kept). A real
- * Stripe subscription is torn down in B4; a comp grant has no Stripe object, so
- * this DB update is the whole revoke for B3.
+ * Revoke / cancel a company's licence.
+ *   - A PAID (Stripe) licence is cancelled AT PERIOD END — employees keep access
+ *     through the period they've paid for; the webhook syncs cancel_at_period_end
+ *     now and the eventual 'canceled'.
+ *   - A COMP grant (no Stripe) is revoked immediately → the resolver drops its
+ *     employees to Freemium at once (account + data always kept).
  */
 export async function revokeCompanyLicence(companyId: string): Promise<{ ok: boolean; error?: string }> {
   if (!companyId) return { ok: false, error: "invalid_company" };
+  const lic = await getCompanyLicence(companyId);
   const admin = createAdminClient();
+
+  if (lic?.stripe_subscription_id) {
+    try {
+      await getStripe().subscriptions.update(lic.stripe_subscription_id, { cancel_at_period_end: true });
+    } catch (err) {
+      console.error("[company-billing] stripe cancel_at_period_end failed", { companyId, cause: String(err) });
+    }
+    const { error } = await admin
+      .from("company_subscriptions")
+      .update({ cancel_at_period_end: true, updated_at: new Date().toISOString() })
+      .eq("company_id", companyId);
+    if (error) return { ok: false, error: error.message };
+    return { ok: true };
+  }
+
   const { error } = await admin
     .from("company_subscriptions")
-    .update({
-      status: "canceled",
-      cancel_at_period_end: false,
-      grace_until: null,
-      updated_at: new Date().toISOString(),
-    })
+    .update({ status: "canceled", cancel_at_period_end: false, grace_until: null, updated_at: new Date().toISOString() })
     .eq("company_id", companyId);
   if (error) return { ok: false, error: error.message };
   return { ok: true };
+}
+
+// ---------------------------------------------------------------------------
+// Stripe object creation + webhook sync (B4).
+// ---------------------------------------------------------------------------
+
+/** A per-company Price (unit_amount = per-head; quantity carries the seat count). */
+async function createCompanyPrice(
+  companyName: string,
+  perHeadPricePence: number,
+  interval: "month" | "year"
+): Promise<string> {
+  const price = await getStripe().prices.create({
+    currency: CURRENCY,
+    unit_amount: perHeadPricePence,
+    recurring: { interval },
+    product_data: { name: `NTITT Company Licence — ${companyName}` },
+  });
+  return price.id;
+}
+
+/** One Stripe Customer per company, carrying metadata.company_id. Reuses the id
+ *  already on the licence row when present. */
+async function ensureCompanyCustomer(companyId: string, companyName: string, billingEmail?: string): Promise<string> {
+  const existing = (await getCompanyLicence(companyId))?.stripe_customer_id;
+  if (existing) return existing;
+  const customer = await getStripe().customers.create({
+    name: companyName,
+    email: billingEmail || undefined,
+    metadata: { company_id: companyId },
+  });
+  return customer.id;
+}
+
+function stripeCustomerIdOf(sub: Stripe.Subscription): string | null {
+  const c = sub.customer;
+  if (!c) return null;
+  return typeof c === "string" ? c : c.id;
+}
+
+/**
+ * Map a Stripe company Subscription to the Stripe-DERIVED columns of our row
+ * (never the commercial terms). Pure + testable. `prevGraceUntil` keeps an
+ * already-open grace window from being reset by a repeat past_due event; a healthy
+ * status clears it. current_period_end is read from the item (API 2026-11-18) with
+ * a subscription-level fallback for an older-API payload.
+ */
+export function mapCompanyRowFromStripe(
+  sub: Stripe.Subscription,
+  prevGraceUntil: string | null
+): {
+  status: string;
+  stripe_subscription_id: string;
+  current_period_end: string | null;
+  cancel_at_period_end: boolean;
+  grace_until: string | null;
+  updated_at: string;
+} {
+  const item = sub.items?.data?.[0];
+  const periodEnd =
+    item?.current_period_end ??
+    (sub as unknown as { current_period_end?: number | null }).current_period_end ??
+    null;
+  const status = sub.status as string;
+  const grace_until = GRACE_STATUSES.has(status)
+    ? (prevGraceUntil ?? new Date(Date.now() + GRACE_DAYS * DAY_MS).toISOString())
+    : null;
+  return {
+    status,
+    stripe_subscription_id: sub.id,
+    current_period_end: periodEnd ? new Date(periodEnd * 1000).toISOString() : null,
+    cancel_at_period_end: Boolean(sub.cancel_at_period_end),
+    grace_until,
+    updated_at: new Date().toISOString(),
+  };
+}
+
+/** Resolve the company a subscription belongs to: metadata first, then the
+ *  customer→row mapping. */
+async function resolveCompanyId(sub: Stripe.Subscription): Promise<string | null> {
+  const fromMeta = sub.metadata?.company_id;
+  if (fromMeta) return fromMeta;
+  const cust = stripeCustomerIdOf(sub);
+  if (!cust) return null;
+  const admin = createAdminClient();
+  const { data } = await admin
+    .from("company_subscriptions")
+    .select("company_id")
+    .eq("stripe_customer_id", cust)
+    .maybeSingle();
+  return (data?.company_id as string | undefined) ?? null;
+}
+
+/**
+ * Sync a Stripe company Subscription into our row — the webhook's company path.
+ * Updates ONLY the Stripe-derived columns, preserving the terms set at activation.
+ * Idempotent (update by company_id). Returns ok:false (no throw) when the company
+ * can't be resolved, so the webhook ACKs rather than looping.
+ */
+export async function syncCompanySubscriptionFromStripe(
+  sub: Stripe.Subscription
+): Promise<{ ok: boolean; reason?: string }> {
+  const companyId = await resolveCompanyId(sub);
+  if (!companyId) {
+    console.error("[stripe/company-sync] could not resolve company_id", { subscription: sub.id });
+    return { ok: false, reason: "no_company" };
+  }
+
+  const admin = createAdminClient();
+  const { data: prev } = await admin
+    .from("company_subscriptions")
+    .select("grace_until")
+    .eq("company_id", companyId)
+    .maybeSingle();
+
+  const row = mapCompanyRowFromStripe(sub, (prev?.grace_until as string | null | undefined) ?? null);
+  const cust = stripeCustomerIdOf(sub);
+  const { error } = await admin
+    .from("company_subscriptions")
+    .update({ ...row, ...(cust ? { stripe_customer_id: cust } : {}) })
+    .eq("company_id", companyId);
+  if (error) throw new Error(`company_subscriptions update failed: ${error.message}`);
+  return { ok: true };
+}
+
+/**
+ * Activate a PAID licence billed by INVOICE (Stripe send-invoice): create the
+ * customer + price + subscription, and write the full row. send-invoice activates
+ * immediately, so employees get access while the invoice is paid on terms.
+ */
+export async function activateInvoiceLicence(
+  input: CompanyTerms & { companyName: string; billingEmail?: string }
+): Promise<{ ok: boolean; error?: string }> {
+  const guard = validateTerms(input);
+  if (guard) return { ok: false, error: guard };
+
+  const customerId = await ensureCompanyCustomer(input.companyId, input.companyName, input.billingEmail);
+  const priceId = await createCompanyPrice(input.companyName, input.perHeadPricePence, input.interval);
+  const sub = await getStripe().subscriptions.create({
+    customer: customerId,
+    collection_method: "send_invoice",
+    days_until_due: INVOICE_DAYS_UNTIL_DUE,
+    items: [{ price: priceId, quantity: input.seats }],
+    metadata: { company_id: input.companyId },
+  });
+
+  const admin = createAdminClient();
+  const { error } = await admin.from("company_subscriptions").upsert(
+    {
+      company_id: input.companyId,
+      collection_method: "invoice",
+      seats: input.seats,
+      per_head_price_pence: input.perHeadPricePence,
+      interval: input.interval,
+      stripe_customer_id: customerId,
+      ...mapCompanyRowFromStripe(sub, null),
+    },
+    { onConflict: "company_id" }
+  );
+  if (error) return { ok: false, error: error.message };
+  return { ok: true };
+}
+
+/**
+ * Start a PAID licence billed by CARD: create a Checkout Session the company's
+ * billing contact completes. Writes a pending ('incomplete') row carrying the
+ * terms so the webhook activates it on checkout.session.completed. Returns the
+ * Checkout URL for HQ to send on.
+ */
+export async function createCardCheckout(
+  input: CompanyTerms & { companyName: string; billingEmail?: string; baseUrl: string }
+): Promise<{ ok: boolean; url?: string; error?: string }> {
+  const guard = validateTerms(input);
+  if (guard) return { ok: false, error: guard };
+
+  const customerId = await ensureCompanyCustomer(input.companyId, input.companyName, input.billingEmail);
+  const priceId = await createCompanyPrice(input.companyName, input.perHeadPricePence, input.interval);
+
+  const admin = createAdminClient();
+  await admin.from("company_subscriptions").upsert(
+    {
+      company_id: input.companyId,
+      collection_method: "card",
+      seats: input.seats,
+      per_head_price_pence: input.perHeadPricePence,
+      interval: input.interval,
+      stripe_customer_id: customerId,
+      status: "incomplete",
+      cancel_at_period_end: false,
+      grace_until: null,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: "company_id" }
+  );
+
+  const session = await getStripe().checkout.sessions.create({
+    mode: "subscription",
+    customer: customerId,
+    line_items: [{ price: priceId, quantity: input.seats }],
+    subscription_data: { metadata: { company_id: input.companyId } },
+    success_url: new URL(`/admin/companies/${input.companyId}?billing=success`, input.baseUrl).toString(),
+    cancel_url: new URL(`/admin/companies/${input.companyId}?billing=cancelled`, input.baseUrl).toString(),
+  });
+  return { ok: true, url: session.url ?? undefined };
 }
