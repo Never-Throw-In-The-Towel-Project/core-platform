@@ -24,10 +24,13 @@ const INVOICE_DAYS_UNTIL_DUE = 30;
 const GRACE_DAYS = 30;
 const DAY_MS = 86_400_000;
 
-// A PAYMENT-FAILURE lapse opens the 30-day grace window. A deliberate cancellation
-// is NOT here: access then runs to current_period_end (the resolver handles that),
-// which also avoids a manual-revoke ↔ webhook fight over grace.
-const GRACE_STATUSES = new Set(["past_due", "unpaid"]);
+// A lapse opens the 30-day grace window: a payment failure (past_due / unpaid) OR
+// a cancellation. For a cancellation the grace runs ON TOP of any paid period still
+// left (the resolver also grants access through current_period_end). A manual
+// revoke of a PAID licence uses cancel_at_period_end — never an immediate status
+// flip — so it and the webhook never fight over grace; a comp revoke has no Stripe
+// sub and stays immediate (status canceled, grace null, set directly).
+const GRACE_STATUSES = new Set(["past_due", "unpaid", "canceled"]);
 
 export async function getCompanyLicence(companyId: string): Promise<CompanySubscription | null> {
   const admin = createAdminClient();

@@ -38,10 +38,15 @@ export async function CompanyLicenceCard({ companyId }: { companyId: string }) {
     warn = true;
   } else if (grace) {
     const until = fmtDate(lic!.grace_until) || fmtDate(lic!.current_period_end);
-    heading = "Licence needs attention";
-    body = `There's a problem with your organisation's latest payment. Your team keeps full access${
-      until ? ` until ${until}` : ""
-    } while it's sorted — please check with your accounts team or contact NTITT.`;
+    const paymentIssue = lic!.status === "past_due" || lic!.status === "unpaid";
+    heading = paymentIssue ? "Payment needs attention" : "Licence ending soon";
+    body = paymentIssue
+      ? `There's a problem with your organisation's latest payment. Your team keeps full access${
+          until ? ` until ${until}` : ""
+        } while it's sorted — please check with your accounts team or contact NTITT.`
+      : `Your organisation's NTITT licence is winding down. Your team keeps full access${
+          until ? ` until ${until}` : ""
+        } — please contact the NTITT team if this isn't expected.`;
     warn = true;
   } else {
     heading = "Licence active";
