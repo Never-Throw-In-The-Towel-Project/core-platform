@@ -117,7 +117,14 @@ service-role client (billing stays invisible to members). A CHECK blocks a row f
 (`comp`) + revoke, recording the terms ✅ · **B4** Stripe company billing (invoice via
 send-invoice + card via Checkout) **and** the webhook company-sync (`grace_until` on a
 **payment-failure** lapse; a cancellation runs to `current_period_end`) — creation + sync land
-together · **B5** read-only HR licence card + company lapse/expiry comms (HQ + HR email).
+together ✅ · **B5** read-only HR licence card (workspace → Settings) + a past-due alert email
+to the company's billing contact, fired once on the webhook's transition into past_due (grace
+reminders are Stripe-native invoice reminders + the HR card) ✅.
+
+**Phase 2 (B2B) is complete.** Onboarding a partner company: HQ creates the company, then in
+the Admin Centre activates its licence (invoice / card / complimentary); employees get full
+access; HR sees a read-only status card; the webhook keeps it synced and alerts on a payment
+failure; lapses fall to Freemium after the grace window / paid period.
 
 ---
 

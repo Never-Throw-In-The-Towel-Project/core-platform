@@ -3,6 +3,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { DEFAULT_SKIN } from "@/lib/app/skin";
 import { AccountSettingsCard } from "@/components/settings/AccountSettingsCard";
 import { MyCompanyForm, type MyCompany } from "@/components/company/MyCompanyForm";
+import { CompanyLicenceCard } from "@/components/company/CompanyLicenceCard";
 
 /**
  * Workspace › Settings, for the HR admin: their own account (display name), and
@@ -44,6 +45,8 @@ export default async function WorkspaceSettingsPage() {
       <div className="mt-8">
         <AccountSettingsCard displayName={profile.display_name} email={session.email} showReminderLink />
       </div>
+
+      <CompanyLicenceCard companyId={profile.company_id} />
 
       <section className="mt-12">
         <h2 className="border-b-2 border-foreground pb-2 text-[11px] font-extrabold uppercase tracking-[0.16em]">

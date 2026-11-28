@@ -93,3 +93,48 @@ export async function sendGrandfatherEmail(
   const { subject, html, text } = buildGrandfatherEmail(settingsUrl);
   return sendBrandedEmail({ to, subject, html, text });
 }
+
+/** Company past-due alert (Phase 2 B5 B2B). Sent to a partner company's billing
+ *  contact when its licence payment fails. Pure + testable. */
+export function buildCompanyPastDueEmail(
+  companyName: string,
+  manageUrl: string
+): { subject: string; html: string; text: string } {
+  const { html, text } = renderBrandedEmail({
+    preheader: `We couldn't take the latest payment for ${companyName}'s NTITT licence.`,
+    heading: "There's a problem with your NTITT payment",
+    paragraphs: [
+      `We weren't able to take the latest payment for ${companyName}'s NTITT licence — usually an expired card or an unpaid invoice.`,
+      "Your team keeps full access for now while it's sorted. To avoid any interruption, please settle the outstanding invoice or update the payment details, or contact the NTITT team and we'll help.",
+    ],
+    button: { label: "Open your workspace", url: manageUrl },
+    afterButton: ["If you've already sorted this, thank you — no further action is needed."],
+    signoff: null,
+    footerNote: "This note went to your organisation's billing contact.",
+  });
+  return { subject: `Action needed: ${companyName}'s NTITT payment`, html, text };
+}
+
+/** Email a partner company's billing contact that its licence is past_due. Looks
+ *  up the company's name + support-contact email; degrades (never throws) so it
+ *  can be fired from the webhook without affecting the ACK. */
+export async function notifyCompanyPastDue(companyId: string): Promise<void> {
+  const base = process.env.NEXT_PUBLIC_SITE_URL;
+  if (!base) return;
+  try {
+    const admin = createAdminClient();
+    const { data } = await admin
+      .from("companies")
+      .select("name, support_contact_email")
+      .eq("id", companyId)
+      .maybeSingle();
+    const email = (data?.support_contact_email as string | null | undefined) ?? null;
+    if (!email) return;
+    const name = (data?.name as string | undefined) ?? "your organisation";
+    const manageUrl = new URL("/workspace/settings", base).toString();
+    const { subject, html, text } = buildCompanyPastDueEmail(name, manageUrl);
+    await sendBrandedEmail({ to: email, subject, html, text });
+  } catch (err) {
+    console.error("[company-billing] past-due notify failed", { companyId, cause: String(err) });
+  }
+}

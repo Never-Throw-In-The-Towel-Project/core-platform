@@ -10,7 +10,8 @@ vi.mock("@/lib/email/brevo", () => ({ sendBrandedEmail }));
 type SentEmail = { to: string; subject: string; html: string; text: string };
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 
-const { buildTrialEndingEmail, sendTrialEndingEmail, buildGrandfatherEmail } = await import("./notifications");
+const { buildTrialEndingEmail, sendTrialEndingEmail, buildGrandfatherEmail, buildCompanyPastDueEmail } =
+  await import("./notifications");
 
 const URL_ = "https://app.neverthrowinthetowel.uk/settings";
 
@@ -45,6 +46,16 @@ describe("buildGrandfatherEmail", () => {
     expect(html).toContain("See your plan");
     expect(html).toContain(URL_);
     expect(text).toContain(URL_);
+  });
+});
+
+describe("buildCompanyPastDueEmail", () => {
+  it("names the company and embeds the workspace link", () => {
+    const { subject, html, text } = buildCompanyPastDueEmail("Acme Ltd", "https://app.neverthrowinthetowel.uk/workspace/settings");
+    expect(subject).toContain("Acme Ltd");
+    expect(html).toContain("Acme Ltd");
+    expect(html).toContain("https://app.neverthrowinthetowel.uk/workspace/settings");
+    expect(text).toContain("https://app.neverthrowinthetowel.uk/workspace/settings");
   });
 });
 
