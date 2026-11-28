@@ -87,9 +87,35 @@ per Direct user once they reach Checkout.
 - **One-trial guard:** a `profiles.trial_started_at` (or a check against existing trial
   rows) prevents a second trial.
 
-### Phase 2 placeholder (not built now)
-`company_subscriptions` keyed by `company_id` (stripe ids, seats, per-head price, status,
-period). Phase 1 touches none of it.
+### Phase 2 — B2B company licensing (building now)
+
+Employer-paid licensing, HQ-managed. Decisions locked with the product owner:
+
+- **Payment:** HQ picks **card or invoice per company** (Stripe Checkout, or a Stripe
+  send-invoice subscription — status goes active immediately, employees get access, the
+  invoice is paid on terms).
+- **Seats:** a **fixed agreed count** HQ sets (not auto-counted from headcount).
+- **Price:** **free-form per-head rate + interval per company** (the "sliding, HQ-set"
+  model); charge = `seats × per_head_price_pence` per `interval`.
+- **Admin:** **NTITT HQ only** — super admins configure/create/cancel from the Admin
+  Centre; an `hr_admin` sees a read-only "your licence" card.
+- **Access before activation:** **fail-closed** — a partner company's employees are
+  Freemium until HQ creates an **active** (or **comp**/pilot) licence for it. This reverses
+  Phase 1's blanket "any partner = full"; safe to land now (0 companies live).
+- **Lapse:** **30-day grace** (`grace_until`), then Freemium — enforced **live** by the
+  resolver (no cron).
+
+`company_subscriptions` table (B1, shipped): `company_id` PK → companies, `collection_method`
+(`card`/`invoice`), `seats`, `per_head_price_pence`, `interval`, Stripe ids, `status`
+(Stripe's + `comp`), `current_period_end`, `cancel_at_period_end`, `grace_until`. RLS:
+`hr_admin` reads own company only; all writes service-role; employees read via the resolver's
+service-role client (billing stays invisible to members). A CHECK blocks a row for the DIRECT
+(B2C) company.
+
+**Phase 2 PR breakdown:** **B1** schema (this) · **B2** resolver rule-2 refinement (company
+billing + grace) · **B3** HQ Admin-Centre billing surface (card/invoice create + cancel;
+read-only HR card) · **B4** company Stripe webhook sync (+ `grace_until` on `past_due`) ·
+**B5** company lapse/expiry comms.
 
 ---
 

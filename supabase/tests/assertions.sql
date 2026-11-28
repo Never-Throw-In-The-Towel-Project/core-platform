@@ -21,8 +21,8 @@ begin
     raise exception 'RLS disabled on % public/private table(s)', missing;
   end if;
   select count(*) into total from pg_tables where schemaname in ('public','private');
-  if total <> 47 then
-    raise exception 'expected 47 public+private tables (29+18), found %', total;
+  if total <> 48 then
+    raise exception 'expected 48 public+private tables (30+18), found %', total;
   end if;
   raise notice 'PASS  1  RLS enabled on all % public/private tables', total;
 end
@@ -2487,6 +2487,66 @@ begin
   raise notice 'PASS  31  subscriptions.trial_reminder_sent_at (timestamptz) present';
 end
 $$;
+
+-- ============================================================================
+-- LIVE RLS test of company_subscriptions (Phase 2 B2B, 20261128100000): an
+-- hr_admin may READ only their OWN company's licence row; another company's
+-- hr_admin cannot see it; and a member may NEVER write it (all writes are
+-- service-role: the Admin Centre surface + the Stripe webhook). Reuses the
+-- Company A / Company B + usera / userb fixtures seeded earlier in this file.
+-- ============================================================================
+-- Seed one licence for Company A as the bootstrap superuser (service-role
+-- analogue). usera → hr_admin of Company A (already company A); userb → hr_admin
+-- of Company B (already company B). Company B gets NO licence, to prove isolation.
+insert into public.company_subscriptions
+  (company_id, collection_method, seats, per_head_price_pence, interval, status)
+  values ('aaaaaaaa-0000-0000-0000-000000000001', 'invoice', 50, 2000, 'month', 'active');
+update public.profiles set role = 'hr_admin' where id = 'a0000000-0000-0000-0000-00000000000a';
+update public.profiles set role = 'hr_admin' where id = 'b0000000-0000-0000-0000-00000000000b';
+
+select set_config('request.jwt.claim.sub', 'a0000000-0000-0000-0000-00000000000a', false);
+set role authenticated;
+do $$
+declare visible int;
+begin
+  -- OWN-READ: usera (hr_admin of A) sees exactly their own company's 1 row.
+  select count(*) into visible from public.company_subscriptions;
+  if visible <> 1 then raise exception 'FAIL company-sub-read: hr_admin A expected 1 own row, saw %', visible; end if;
+
+  -- BLOCKED: a member cannot UPDATE a licence (no write grant/policy).
+  begin
+    update public.company_subscriptions set seats = 999
+      where company_id = 'aaaaaaaa-0000-0000-0000-000000000001';
+    raise exception 'FAIL company-sub-write: hr_admin UPDATE-d a licence row';
+  exception when insufficient_privilege then null;
+  end;
+
+  -- BLOCKED: a member cannot INSERT a licence for their company either.
+  begin
+    insert into public.company_subscriptions
+      (company_id, collection_method, seats, per_head_price_pence, interval, status)
+      values ('aaaaaaaa-0000-0000-0000-000000000001', 'card', 1, 100, 'month', 'active');
+    raise exception 'FAIL company-sub-write: hr_admin INSERT-ed a licence row';
+  exception when insufficient_privilege then null;
+  end;
+end
+$$;
+
+reset role;
+select set_config('request.jwt.claim.sub', 'b0000000-0000-0000-0000-00000000000b', false);
+set role authenticated;
+do $$
+declare visible int;
+begin
+  -- ISOLATION: userb (hr_admin of B, which has no licence) must see 0 rows --
+  -- never Company A's licence.
+  select count(*) into visible from public.company_subscriptions;
+  if visible <> 0 then raise exception 'FAIL company-sub-read: hr_admin B must not see company A licence, saw %', visible; end if;
+  raise notice 'PASS  32 live: company_subscriptions hr_admin own-read-only; cross-company hidden; member writes blocked';
+end
+$$;
+reset role;
+select set_config('request.jwt.claim.sub', '', false);
 
 \echo ''
 \echo 'ALL ASSERTIONS PASSED'

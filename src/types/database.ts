@@ -126,6 +126,43 @@ export interface Subscription {
   updated_at: string;
 }
 
+/** How HQ bills a partner company (Phase 2 B2B). */
+export type CollectionMethod = "card" | "invoice";
+
+/** Company-licence lifecycle. Stripe's own statuses plus `comp` — HQ's
+ *  deliberate free grant (pilot / grandfathered partner). */
+export type CompanySubscriptionStatus =
+  | "active"
+  | "trialing"
+  | "past_due"
+  | "canceled"
+  | "incomplete"
+  | "incomplete_expired"
+  | "unpaid"
+  | "paused"
+  | "comp";
+
+/** Employer-paid licensing for a partner company (Phase 2 B2B). One row per
+ *  company, HQ-managed. The entitlement resolver reads it to decide whether the
+ *  company's employees get full access: active/trialing/comp → full; past_due or
+ *  canceled but within `grace_until` → full; otherwise the employees are freemium.
+ *  `seats` is a fixed agreed count; the charge is seats × per_head_price_pence. */
+export interface CompanySubscription {
+  company_id: string;
+  collection_method: CollectionMethod;
+  seats: number;
+  per_head_price_pence: number;
+  interval: "month" | "year";
+  stripe_customer_id: string | null;
+  stripe_subscription_id: string | null;
+  status: CompanySubscriptionStatus;
+  current_period_end: string | null;
+  cancel_at_period_end: boolean;
+  grace_until: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface PushSubscriptionRow {
   id: string;
   user_id: string;
