@@ -24,13 +24,16 @@ const INVOICE_DAYS_UNTIL_DUE = 30;
 const GRACE_DAYS = 30;
 const DAY_MS = 86_400_000;
 
-// A lapse opens the 30-day grace window: a payment failure (past_due / unpaid) OR
-// a cancellation. For a cancellation the grace runs ON TOP of any paid period still
-// left (the resolver also grants access through current_period_end). A manual
-// revoke of a PAID licence uses cancel_at_period_end — never an immediate status
-// flip — so it and the webhook never fight over grace; a comp revoke has no Stripe
-// sub and stays immediate (status canceled, grace null, set directly).
-const GRACE_STATUSES = new Set(["past_due", "unpaid", "canceled"]);
+// A lapse opens the 30-day grace window: a payment failure (past_due / unpaid), a
+// cancellation, or a pause. For a cancellation the grace runs ON TOP of any paid
+// period still left (the resolver also grants access through current_period_end). A
+// manual revoke of a PAID licence uses cancel_at_period_end — never an immediate
+// status flip — so it and the webhook never fight over grace; a comp revoke has no
+// Stripe sub and stays immediate (status canceled, grace null, set directly). Kept
+// in lockstep with resolveCompanyEntitlement's documented lapse list (past_due /
+// unpaid / canceled / paused — entitlement.ts): 'paused' was previously missing
+// here, so a paused subscription dropped employees to freemium with no grace.
+const GRACE_STATUSES = new Set(["past_due", "unpaid", "canceled", "paused"]);
 
 export async function getCompanyLicence(companyId: string): Promise<CompanySubscription | null> {
   const admin = createAdminClient();
@@ -40,6 +43,22 @@ export async function getCompanyLicence(companyId: string): Promise<CompanySubsc
     .eq("company_id", companyId)
     .maybeSingle();
   return (data as CompanySubscription | null) ?? null;
+}
+
+/**
+ * Does this licence currently grant employees access? The company-side mirror of
+ * resolveCompanyEntitlement (entitlement.ts) — kept inline so this module and its
+ * unit tests don't pull the resolver's request-scoped import graph (the panel and
+ * the HR licence card each inline the same check). Keep the three in lockstep.
+ */
+function companyLicenceHasLiveAccess(lic: CompanySubscription | null): boolean {
+  if (!lic) return false;
+  if (lic.status === "active" || lic.status === "trialing" || lic.status === "comp") return true;
+  const now = Date.now();
+  if (lic.status === "canceled" && lic.current_period_end && Date.parse(lic.current_period_end) > now) {
+    return true;
+  }
+  return Boolean(lic.grace_until && Date.parse(lic.grace_until) > now);
 }
 
 export type CompanyTerms = {
@@ -100,10 +119,16 @@ export async function revokeCompanyLicence(companyId: string): Promise<{ ok: boo
   const admin = createAdminClient();
 
   if (lic?.stripe_subscription_id) {
+    // If Stripe never records the cancellation, our DB must NOT claim it did: a
+    // mismatched cancel_at_period_end would be silently reverted by the next
+    // customer.subscription.updated webhook (Stripe still has it false), so the
+    // admin's "cancelled" would quietly undo itself. Fail loud instead — surface
+    // the error, change nothing, let the admin retry.
     try {
       await getStripe().subscriptions.update(lic.stripe_subscription_id, { cancel_at_period_end: true });
     } catch (err) {
       console.error("[company-billing] stripe cancel_at_period_end failed", { companyId, cause: String(err) });
+      return { ok: false, error: "stripe_cancel_failed" };
     }
     const { error } = await admin
       .from("company_subscriptions")
@@ -301,6 +326,16 @@ export async function createCardCheckout(
   const guard = validateTerms(input);
   if (guard) return { ok: false, error: guard };
 
+  // Preserve a live licence while the card Checkout is pending. Marking the row
+  // 'incomplete' here — BEFORE the company has even opened the Checkout link —
+  // would drop every employee of an already-licensed company (comp / active /
+  // in-grace) to freemium at once, and strand them there if the link is never
+  // completed. So only mark the row pending when there's no live access to
+  // protect; when there is, update just the terms + customer and leave the live
+  // access columns for the webhook to advance once Checkout completes.
+  const existing = await getCompanyLicence(input.companyId);
+  const hasLiveAccess = companyLicenceHasLiveAccess(existing);
+
   const customerId = await ensureCompanyCustomer(input.companyId, input.companyName, input.billingEmail);
   const priceId = await createCompanyPrice(input.companyName, input.perHeadPricePence, input.interval);
 
@@ -313,10 +348,10 @@ export async function createCardCheckout(
       per_head_price_pence: input.perHeadPricePence,
       interval: input.interval,
       stripe_customer_id: customerId,
-      status: "incomplete",
-      cancel_at_period_end: false,
-      grace_until: null,
       updated_at: new Date().toISOString(),
+      ...(hasLiveAccess
+        ? {}
+        : { status: "incomplete", cancel_at_period_end: false, grace_until: null }),
     },
     { onConflict: "company_id" }
   );
