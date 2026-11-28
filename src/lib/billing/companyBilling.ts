@@ -35,6 +35,11 @@ const DAY_MS = 86_400_000;
 // here, so a paused subscription dropped employees to freemium with no grace.
 const GRACE_STATUSES = new Set(["past_due", "unpaid", "canceled", "paused"]);
 
+// Terminal Stripe statuses: a subscription in one of these is dead and sends no
+// more meaningful events. Used to ignore a stale event arriving for a subscription
+// our row has already replaced (see syncCompanySubscriptionFromStripe).
+const TERMINAL_STRIPE_STATUSES = new Set(["canceled", "incomplete_expired"]);
+
 export async function getCompanyLicence(companyId: string): Promise<CompanySubscription | null> {
   const admin = createAdminClient();
   const { data } = await admin
@@ -255,10 +260,21 @@ export async function syncCompanySubscriptionFromStripe(
   const admin = createAdminClient();
   const { data: prev } = await admin
     .from("company_subscriptions")
-    .select("status, grace_until")
+    .select("status, grace_until, stripe_subscription_id")
     .eq("company_id", companyId)
     .maybeSingle();
   const prevStatus = (prev?.status as string | null | undefined) ?? null;
+  const prevSubId = (prev?.stripe_subscription_id as string | null | undefined) ?? null;
+
+  // The row tracks exactly ONE current subscription per company. When this event is
+  // for a DIFFERENT subscription than the one on file, it is either the new sub that
+  // supersedes the old (apply it, then retire the old below) or a stale terminal
+  // event from a sub we've already replaced — ignore that, or it would overwrite the
+  // live row with the dead sub's canceled/incomplete_expired state.
+  const isDifferentSub = Boolean(prevSubId && prevSubId !== sub.id);
+  if (isDifferentSub && TERMINAL_STRIPE_STATUSES.has(sub.status as string)) {
+    return { ok: true, reason: "stale_subscription" };
+  }
 
   const row = mapCompanyRowFromStripe(sub, (prev?.grace_until as string | null | undefined) ?? null);
   const cust = stripeCustomerIdOf(sub);
@@ -267,6 +283,24 @@ export async function syncCompanySubscriptionFromStripe(
     .update({ ...row, ...(cust ? { stripe_customer_id: cust } : {}) })
     .eq("company_id", companyId);
   if (error) throw new Error(`company_subscriptions update failed: ${error.message}`);
+
+  // A new, live subscription has just superseded the one previously on file (an
+  // invoice→card conversion, or a re-activation). The row now points at the new
+  // sub, so cancel the old one in Stripe to stop it billing — its own cancellation
+  // webhook then hits the stale-event guard above. Best-effort: a failure leaves an
+  // orphaned sub but never blocks the valid new licence.
+  if (isDifferentSub && prevSubId) {
+    try {
+      await getStripe().subscriptions.cancel(prevSubId);
+    } catch (err) {
+      console.error("[company-billing] failed to cancel superseded subscription", {
+        companyId,
+        superseded: prevSubId,
+        current: sub.id,
+        cause: String(err),
+      });
+    }
+  }
 
   // Alert the company's billing contact once, on the transition INTO past_due
   // (B5). notifyCompanyPastDue degrades on its own, so the webhook still ACKs.
@@ -286,6 +320,10 @@ export async function activateInvoiceLicence(
 ): Promise<{ ok: boolean; error?: string }> {
   const guard = validateTerms(input);
   if (guard) return { ok: false, error: guard };
+
+  // The subscription this one replaces, if the company was already licensed via
+  // Stripe — retired after the new row is written (below).
+  const previousSubId = (await getCompanyLicence(input.companyId))?.stripe_subscription_id ?? null;
 
   const customerId = await ensureCompanyCustomer(input.companyId, input.companyName, input.billingEmail);
   const priceId = await createCompanyPrice(input.companyName, input.perHeadPricePence, input.interval);
@@ -311,6 +349,23 @@ export async function activateInvoiceLicence(
     { onConflict: "company_id" }
   );
   if (error) return { ok: false, error: error.message };
+
+  // Re-activation with new terms creates a NEW subscription; retire the one it
+  // replaces so the company isn't billed twice. The row now holds the new sub id,
+  // so the old sub's cancellation webhook hits the sync's stale-event guard.
+  // Best-effort — an orphaned sub is better than failing a valid activation.
+  if (previousSubId && previousSubId !== sub.id) {
+    try {
+      await getStripe().subscriptions.cancel(previousSubId);
+    } catch (err) {
+      console.error("[company-billing] failed to cancel superseded subscription", {
+        companyId: input.companyId,
+        superseded: previousSubId,
+        current: sub.id,
+        cause: String(err),
+      });
+    }
+  }
   return { ok: true };
 }
 
