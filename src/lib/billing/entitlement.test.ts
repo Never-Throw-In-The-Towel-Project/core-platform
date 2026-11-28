@@ -6,8 +6,9 @@ vi.mock("server-only", () => ({}));
 vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
 vi.mock("@/lib/auth/dal", () => ({ getProfile: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
+vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 
-const { resolveEntitlement } = await import("./entitlement");
+const { resolveEntitlement, resolveCompanyEntitlement } = await import("./entitlement");
 const { DIRECT_COMPANY_ID } = await import("@/lib/tenant/constants");
 
 const future = new Date(Date.now() + 86_400_000).toISOString();
@@ -19,7 +20,9 @@ describe("resolveEntitlement", () => {
     expect(resolveEntitlement({ role: "ntitt_admin", company_id: DIRECT_COMPANY_ID }, null)).toBe("full");
   });
 
-  it("partner-company members are always full — the partner-safety rule (never paywalled)", () => {
+  it("resolveEntitlement treats a partner member as full on their own sub — live partner gating lives in resolveCompanyEntitlement", () => {
+    // resolveEntitlement only sees the member's OWN sub; getEntitlement routes a
+    // partner-company member to resolveCompanyEntitlement (their employer's licence).
     expect(resolveEntitlement({ role: "employee", company_id: "partner-co" }, null)).toBe("full");
     expect(resolveEntitlement({ role: "hr_admin", company_id: "partner-co" }, null)).toBe("full");
   });
@@ -50,6 +53,43 @@ describe("resolveEntitlement", () => {
 
   it("Direct member: past_due → freemium", () => {
     expect(resolveEntitlement(direct, { status: "past_due", trial_end: null, current_period_end: null })).toBe(
+      "freemium"
+    );
+  });
+});
+
+describe("resolveCompanyEntitlement", () => {
+  it("no licence row → freemium (fail-closed — the company isn't paying)", () => {
+    expect(resolveCompanyEntitlement(null)).toBe("freemium");
+  });
+
+  it("active / trialing / comp → full", () => {
+    expect(resolveCompanyEntitlement({ status: "active", current_period_end: null, grace_until: null })).toBe("full");
+    expect(resolveCompanyEntitlement({ status: "trialing", current_period_end: null, grace_until: null })).toBe(
+      "full"
+    );
+    // 'comp' is HQ's deliberate free grant (pilot / grandfathered partner).
+    expect(resolveCompanyEntitlement({ status: "comp", current_period_end: null, grace_until: null })).toBe("full");
+  });
+
+  it("cancelled keeps access through current_period_end, then freemium", () => {
+    expect(resolveCompanyEntitlement({ status: "canceled", current_period_end: future, grace_until: null })).toBe(
+      "full"
+    );
+    expect(resolveCompanyEntitlement({ status: "canceled", current_period_end: past, grace_until: null })).toBe(
+      "freemium"
+    );
+  });
+
+  it("a lapse within the webhook's grace window → full; after it → freemium", () => {
+    expect(resolveCompanyEntitlement({ status: "past_due", current_period_end: null, grace_until: future })).toBe(
+      "full"
+    );
+    expect(resolveCompanyEntitlement({ status: "past_due", current_period_end: null, grace_until: past })).toBe(
+      "freemium"
+    );
+    // No grace stamped yet and not an active status → freemium.
+    expect(resolveCompanyEntitlement({ status: "unpaid", current_period_end: null, grace_until: null })).toBe(
       "freemium"
     );
   });

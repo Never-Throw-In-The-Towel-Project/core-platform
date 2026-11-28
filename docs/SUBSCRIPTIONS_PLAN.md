@@ -128,8 +128,12 @@ Checkout success redirect.
 resolveEntitlement(profile, subscription?) -> "full" | "freemium"
 
 1. role === "ntitt_admin"                         -> "full"   (staff)
-2. company_id !== DIRECT_COMPANY_ID (partner)     -> "full"   (employer-paid; Phase 2
-                                                               refines to read company_subscriptions)
+2. company_id !== DIRECT_COMPANY_ID (partner)     -> resolveCompanyEntitlement (B2):
+                                                       active/trialing/comp -> full; cancelled
+                                                       thru period end -> full; lapse within
+                                                       grace_until -> full; else freemium;
+                                                       NO company_subscriptions row -> freemium
+                                                       (fail-closed). Read via service-role.
 3. Direct member — look at their subscription row:
      status "active"                              -> "full"
      status "trialing" AND trial_end in future    -> "full"   (covers the no-card app-trial)
