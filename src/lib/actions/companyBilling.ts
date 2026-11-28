@@ -1,14 +1,24 @@
 "use server";
 
+import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requireNtittAdmin } from "@/lib/auth/dal";
-import { grantCompLicence, revokeCompanyLicence } from "@/lib/billing/companyBilling";
+import { createAdminClient } from "@/lib/supabase/admin";
+import {
+  grantCompLicence,
+  revokeCompanyLicence,
+  activateInvoiceLicence,
+  createCardCheckout,
+  type CompanyTerms,
+} from "@/lib/billing/companyBilling";
 import type { CollectionMethod } from "@/types/database";
 
 /**
- * Admin Centre › Companies › Billing actions (Phase 2 B2B — B3). ntitt_admin only
- * (re-asserted here; the /admin layout also guards). B3 covers complimentary
- * activation + revoke; paid Stripe billing (invoice/card) arrives in B4.
+ * Admin Centre › Companies › Billing actions (Phase 2 B2B). ntitt_admin only
+ * (re-asserted here; the /admin layout also guards).
+ *   - grantComplimentaryAccess — free 'comp' grant (B3).
+ *   - activateInvoiceAccess / startCardCheckout — paid Stripe licences (B4).
+ *   - revokeCompanyAccess — cancel (at period end for paid; immediate for comp).
  */
 
 function parseInterval(v: FormDataEntryValue | null): "month" | "year" {
@@ -18,23 +28,81 @@ function parseMethod(v: FormDataEntryValue | null): CollectionMethod {
   return v === "card" ? "card" : "invoice";
 }
 
+/** Shared term parsing: seats + pounds→pence + interval + method. */
+function parseTerms(formData: FormData): Omit<CompanyTerms, "companyId"> {
+  return {
+    seats: Math.trunc(Number(formData.get("seats"))),
+    perHeadPricePence: Math.round(Number(formData.get("perHeadPricePounds") ?? 0) * 100),
+    interval: parseInterval(formData.get("interval")),
+    collectionMethod: parseMethod(formData.get("collectionMethod")),
+  };
+}
+
+/** The company's name + a billing email (its support contact) for Stripe. */
+async function loadCompany(companyId: string): Promise<{ name: string; email?: string } | null> {
+  const admin = createAdminClient();
+  const { data } = await admin
+    .from("companies")
+    .select("name, support_contact_email")
+    .eq("id", companyId)
+    .maybeSingle();
+  if (!data) return null;
+  return { name: data.name as string, email: (data.support_contact_email as string | null) ?? undefined };
+}
+
 /** Grant (or update) a company's complimentary full-access licence. */
 export async function grantComplimentaryAccess(formData: FormData): Promise<void> {
   await requireNtittAdmin();
   const companyId = String(formData.get("companyId") ?? "");
   if (!companyId) return;
 
-  const seats = Math.trunc(Number(formData.get("seats")));
-  // The form collects a friendly pounds value; store integer pence.
-  const perHeadPricePence = Math.round(Number(formData.get("perHeadPricePounds") ?? 0) * 100);
-  const interval = parseInterval(formData.get("interval"));
-  const collectionMethod = parseMethod(formData.get("collectionMethod"));
-
-  await grantCompLicence({ companyId, seats, perHeadPricePence, interval, collectionMethod });
+  await grantCompLicence({ companyId, ...parseTerms(formData) });
   revalidatePath(`/admin/companies/${companyId}`);
 }
 
-/** Revoke a company's licence → its employees drop to Freemium. */
+/** Activate a paid licence billed by invoice (Stripe send-invoice). */
+export async function activateInvoiceAccess(formData: FormData): Promise<void> {
+  await requireNtittAdmin();
+  const companyId = String(formData.get("companyId") ?? "");
+  if (!companyId) return;
+
+  const company = await loadCompany(companyId);
+  if (!company) {
+    redirect(`/admin/companies/${companyId}?billing=unavailable`);
+    return;
+  }
+  await activateInvoiceLicence({
+    companyId,
+    ...parseTerms(formData),
+    companyName: company.name,
+    billingEmail: company.email,
+  });
+  revalidatePath(`/admin/companies/${companyId}`);
+}
+
+/** Start a paid licence billed by card: redirect HQ to the Stripe Checkout. */
+export async function startCardCheckout(formData: FormData): Promise<void> {
+  await requireNtittAdmin();
+  const companyId = String(formData.get("companyId") ?? "");
+  if (!companyId) return;
+
+  const base = process.env.NEXT_PUBLIC_SITE_URL;
+  const company = await loadCompany(companyId);
+  if (!company || !base) {
+    redirect(`/admin/companies/${companyId}?billing=unavailable`);
+    return;
+  }
+  const res = await createCardCheckout({
+    companyId,
+    ...parseTerms(formData),
+    companyName: company.name,
+    billingEmail: company.email,
+    baseUrl: base,
+  });
+  redirect(res.ok && res.url ? res.url : `/admin/companies/${companyId}?billing=unavailable`);
+}
+
+/** Revoke a company's licence. */
 export async function revokeCompanyAccess(formData: FormData): Promise<void> {
   await requireNtittAdmin();
   const companyId = String(formData.get("companyId") ?? "");

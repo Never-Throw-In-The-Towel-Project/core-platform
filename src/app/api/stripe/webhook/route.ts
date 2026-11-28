@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import type Stripe from "stripe";
 import { getStripe } from "@/lib/stripe/client";
 import { syncSubscriptionFromStripe } from "@/lib/billing/sync";
+import { syncCompanySubscriptionFromStripe } from "@/lib/billing/companyBilling";
 
 // Stripe signature verification needs the RAW body + node:crypto, so the Node
 // runtime (not Edge) and no caching. Same constraints as /api/auth/send-email.
@@ -76,6 +77,12 @@ async function handleEvent(event: Stripe.Event): Promise<void> {
       const subId =
         typeof session.subscription === "string" ? session.subscription : session.subscription.id;
       const sub = await getStripe().subscriptions.retrieve(subId);
+      // A company subscription carries metadata.company_id (B2B); everything else
+      // is a per-user (B2C) subscription.
+      if (sub.metadata?.company_id) {
+        await syncCompanySubscriptionFromStripe(sub);
+        return;
+      }
       await syncSubscriptionFromStripe(sub, session);
       return;
     }
@@ -85,6 +92,10 @@ async function handleEvent(event: Stripe.Event): Promise<void> {
       // The event carries the full subscription object (status reflects the
       // change — e.g. 'past_due' on a failed renewal, 'canceled' on delete).
       const sub = event.data.object as Stripe.Subscription;
+      if (sub.metadata?.company_id) {
+        await syncCompanySubscriptionFromStripe(sub);
+        return;
+      }
       await syncSubscriptionFromStripe(sub);
       return;
     }

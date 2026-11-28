@@ -13,9 +13,15 @@ const ROOT_DOMAIN = process.env.NEXT_PUBLIC_APP_ROOT_DOMAIN || "neverthrowinthet
  * layout guards; re-asserted here). Editing is branding/copy/support only --
  * the slug (portal identity) is read-only.
  */
-export default async function EditCompanyPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function EditCompanyPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ billing?: string }>;
+}) {
   await requireNtittAdmin();
-  const { id } = await params;
+  const [{ id }, { billing }] = await Promise.all([params, searchParams]);
 
   let company: EditableCompany | null = null;
   try {
@@ -58,7 +64,7 @@ export default async function EditCompanyPage({ params }: { params: Promise<{ id
         <EditCompanyForm company={company} defaultPrimaryColor={DEFAULT_SKIN} />
       </div>
 
-      <CompanyBillingPanel companyId={company.id} />
+      <CompanyBillingPanel companyId={company.id} notice={billing} />
     </main>
   );
 }
