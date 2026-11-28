@@ -3,6 +3,7 @@ import type Stripe from "stripe";
 import { getStripe } from "@/lib/stripe/client";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { DIRECT_COMPANY_ID } from "@/lib/tenant/constants";
+import { notifyCompanyPastDue } from "@/lib/billing/notifications";
 import type { CompanySubscription, CollectionMethod } from "@/types/database";
 
 /**
@@ -226,9 +227,10 @@ export async function syncCompanySubscriptionFromStripe(
   const admin = createAdminClient();
   const { data: prev } = await admin
     .from("company_subscriptions")
-    .select("grace_until")
+    .select("status, grace_until")
     .eq("company_id", companyId)
     .maybeSingle();
+  const prevStatus = (prev?.status as string | null | undefined) ?? null;
 
   const row = mapCompanyRowFromStripe(sub, (prev?.grace_until as string | null | undefined) ?? null);
   const cust = stripeCustomerIdOf(sub);
@@ -237,6 +239,12 @@ export async function syncCompanySubscriptionFromStripe(
     .update({ ...row, ...(cust ? { stripe_customer_id: cust } : {}) })
     .eq("company_id", companyId);
   if (error) throw new Error(`company_subscriptions update failed: ${error.message}`);
+
+  // Alert the company's billing contact once, on the transition INTO past_due
+  // (B5). notifyCompanyPastDue degrades on its own, so the webhook still ACKs.
+  if (prevStatus !== "past_due" && row.status === "past_due") {
+    await notifyCompanyPastDue(companyId);
+  }
   return { ok: true };
 }
 

@@ -4,6 +4,11 @@ import type Stripe from "stripe";
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/stripe/client", () => ({ getStripe: vi.fn() }));
 
+// The sync fires a past-due alert through notifications; mock it to assert the
+// transition and keep Brevo out of the test.
+const notifyCompanyPastDue = vi.fn((): Promise<void> => Promise.resolve());
+vi.mock("@/lib/billing/notifications", () => ({ notifyCompanyPastDue }));
+
 // Mock the service-role admin client: record upserts/updates, control reads.
 const upsert = vi.fn((): Promise<{ error: { message: string } | null }> => Promise.resolve({ error: null }));
 const updateEq = vi.fn((): Promise<{ error: { message: string } | null }> => Promise.resolve({ error: null }));
@@ -99,7 +104,7 @@ describe("mapCompanyRowFromStripe", () => {
 });
 
 describe("syncCompanySubscriptionFromStripe", () => {
-  it("updates the row (not the terms) for a subscription carrying company_id", async () => {
+  it("updates the row (not the terms) and alerts on the past_due transition", async () => {
     const res = await syncCompanySubscriptionFromStripe(fakeSub({ status: "past_due" }));
     expect(res.ok).toBe(true);
     const payload = (update.mock.calls as unknown[][])[0][0] as Record<string, unknown>;
@@ -107,6 +112,12 @@ describe("syncCompanySubscriptionFromStripe", () => {
     // The terms (seats / rate / interval) are never in the sync payload.
     expect(payload).not.toHaveProperty("seats");
     expect(updateEq).toHaveBeenCalledWith("company_id", "co-1");
+    expect(notifyCompanyPastDue).toHaveBeenCalledWith("co-1");
+  });
+
+  it("does not alert when the status is healthy (no past_due transition)", async () => {
+    await syncCompanySubscriptionFromStripe(fakeSub({ status: "active" }));
+    expect(notifyCompanyPastDue).not.toHaveBeenCalled();
   });
 
   it("returns ok:false (no update) when the company can't be resolved", async () => {
