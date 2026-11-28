@@ -86,11 +86,13 @@ export async function BillingSection() {
           <>
             <p className="text-sm font-medium">NTITT Pro — full access</p>
             <p className="mt-1 text-xs text-muted">
-              {sub?.cancel_at_period_end
-                ? `Cancels on ${fmtDate(sub.current_period_end)}. You keep Pro until then.`
-                : sub?.current_period_end
-                  ? `Renews on ${fmtDate(sub.current_period_end)}.`
-                  : "Active."}
+              {sub?.status === "canceled"
+                ? `Ends on ${fmtDate(sub.current_period_end)}. You keep Pro until then.`
+                : sub?.cancel_at_period_end
+                  ? `Cancels on ${fmtDate(sub.current_period_end)}. You keep Pro until then.`
+                  : sub?.current_period_end
+                    ? `Renews on ${fmtDate(sub.current_period_end)}.`
+                    : "Active."}
             </p>
             <form action={openBillingPortal} className="mt-3">
               <button type="submit" className={SECONDARY}>

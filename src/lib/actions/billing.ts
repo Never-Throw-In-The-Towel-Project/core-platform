@@ -7,6 +7,19 @@ import { getStripe } from "@/lib/stripe/client";
 import { getOrCreateCustomer, getExistingCustomerId } from "@/lib/billing/checkout";
 import { startAppTrial } from "@/lib/billing/trial";
 import { proPriceId, type BillingInterval } from "@/lib/billing/plans";
+import { DIRECT_COMPANY_ID } from "@/lib/tenant/constants";
+
+/**
+ * Only Direct-company members self-pay. Everyone else — partner-company members,
+ * hr_admins, ntitt_admins — already has full access via the entitlement resolver,
+ * so a personal Stripe subscription would charge them for access they already have.
+ * The Settings UI hides the buttons from them; this is the matching server-side
+ * guard, since a server action is callable by any authenticated same-origin user.
+ */
+async function isDirectSelfPayMember(): Promise<boolean> {
+  const profile = await getProfile();
+  return profile.role === "employee" && profile.company_id === DIRECT_COMPANY_ID;
+}
 
 /**
  * Billing server actions, wired to the Settings → Billing forms.
@@ -29,6 +42,11 @@ export async function startTrial(): Promise<void> {
 export async function createCheckout(formData: FormData): Promise<void> {
   const interval: BillingInterval = formData.get("interval") === "year" ? "year" : "month";
   const session = await verifySession();
+  if (!(await isDirectSelfPayMember())) {
+    // Not a self-pay member — they already have full access; don't charge them.
+    redirect("/settings");
+    return;
+  }
   const priceId = proPriceId(interval);
   const base = process.env.NEXT_PUBLIC_SITE_URL;
   if (!priceId || !base) {
