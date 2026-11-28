@@ -97,9 +97,11 @@ describe("mapCompanyRowFromStripe", () => {
     expect(row.grace_until).toBe(existing);
   });
 
-  it("a cancellation gets NO grace — access runs to current_period_end instead", () => {
+  it("a cancellation opens a ~30-day grace window (on top of any paid period left)", () => {
     const row = mapCompanyRowFromStripe(fakeSub({ status: "canceled" }), null);
-    expect(row.grace_until).toBeNull();
+    const ms = Date.parse(row.grace_until as string) - Date.now();
+    expect(ms).toBeGreaterThan(29 * 86_400_000);
+    expect(ms).toBeLessThan(31 * 86_400_000);
   });
 });
 

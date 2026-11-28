@@ -115,9 +115,9 @@ service-role client (billing stays invisible to members). A CHECK blocks a row f
 **Phase 2 PR breakdown:** **B1** schema ✅ · **B2** resolver rule-2 refinement (company billing
 + grace) ✅ · **B3** HQ Admin-Centre billing panel — grant/update **complimentary** access
 (`comp`) + revoke, recording the terms ✅ · **B4** Stripe company billing (invoice via
-send-invoice + card via Checkout) **and** the webhook company-sync (`grace_until` on a
-**payment-failure** lapse; a cancellation runs to `current_period_end`) — creation + sync land
-together ✅ · **B5** read-only HR licence card (workspace → Settings) + a past-due alert email
+send-invoice + card via Checkout) **and** the webhook company-sync (`grace_until` = 30
+days on any lapse — payment-failure **or** cancellation; a cancellation's grace runs on top of
+any paid period still left on `current_period_end`) — creation + sync land together ✅ · **B5** read-only HR licence card (workspace → Settings) + a past-due alert email
 to the company's billing contact, fired once on the webhook's transition into past_due (grace
 reminders are Stripe-native invoice reminders + the HR card) ✅.
 
