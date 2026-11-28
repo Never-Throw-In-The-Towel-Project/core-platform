@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import type Stripe from "stripe";
+import { getStripe } from "@/lib/stripe/client";
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/stripe/client", () => ({ getStripe: vi.fn() }));
@@ -19,7 +20,7 @@ const select = vi.fn(() => ({ eq: selectEq }));
 const fromMock = vi.fn(() => ({ upsert, update, select }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({ from: fromMock }) }));
 
-const { grantCompLicence, revokeCompanyLicence, mapCompanyRowFromStripe, syncCompanySubscriptionFromStripe } =
+const { grantCompLicence, revokeCompanyLicence, mapCompanyRowFromStripe, syncCompanySubscriptionFromStripe, createCardCheckout } =
   await import("./companyBilling");
 const { DIRECT_COMPANY_ID } = await import("@/lib/tenant/constants");
 
@@ -103,6 +104,13 @@ describe("mapCompanyRowFromStripe", () => {
     expect(ms).toBeGreaterThan(29 * 86_400_000);
     expect(ms).toBeLessThan(31 * 86_400_000);
   });
+
+  it("opens a ~30-day grace window on a pause (status paused) — matches the resolver's documented lapse list", () => {
+    const row = mapCompanyRowFromStripe(fakeSub({ status: "paused" }), null);
+    const ms = Date.parse(row.grace_until as string) - Date.now();
+    expect(ms).toBeGreaterThan(29 * 86_400_000);
+    expect(ms).toBeLessThan(31 * 86_400_000);
+  });
 });
 
 describe("syncCompanySubscriptionFromStripe", () => {
@@ -127,5 +135,80 @@ describe("syncCompanySubscriptionFromStripe", () => {
     expect(res.ok).toBe(false);
     expect(res.reason).toBe("no_company");
     expect(update).not.toHaveBeenCalled();
+  });
+});
+
+describe("revokeCompanyLicence (paid — Stripe cancel fails)", () => {
+  it("reports failure and leaves our DB unchanged, rather than claiming a cancel Stripe never recorded", async () => {
+    // getCompanyLicence resolves a paid licence carrying a Stripe subscription id.
+    maybeSingle.mockResolvedValueOnce({ data: { stripe_subscription_id: "sub_co1", status: "active" } });
+    const stripeUpdate = vi.fn().mockRejectedValue(new Error("stripe down"));
+    vi.mocked(getStripe).mockReturnValue({ subscriptions: { update: stripeUpdate } } as unknown as Stripe);
+
+    const res = await revokeCompanyLicence("co-1");
+
+    expect(res).toMatchObject({ ok: false, error: "stripe_cancel_failed" });
+    expect(stripeUpdate).toHaveBeenCalledWith("sub_co1", { cancel_at_period_end: true });
+    // Crucially: no DB write, so the webhook can't later revert a cancel we claimed.
+    expect(update).not.toHaveBeenCalled();
+  });
+});
+
+describe("createCardCheckout", () => {
+  const baseInput = {
+    seats: 10,
+    perHeadPricePence: 1000,
+    interval: "month" as const,
+    collectionMethod: "card" as const,
+    companyName: "Acme Ltd",
+    baseUrl: "https://app.test",
+  };
+
+  it("does NOT downgrade a live licence to 'incomplete' while the Checkout is pending", async () => {
+    // Existing LIVE licence (active; Stripe customer already on file).
+    const liveLic = { status: "active", stripe_customer_id: "cus_co1", current_period_end: null, grace_until: null };
+    maybeSingle.mockResolvedValueOnce({ data: liveLic }); // getCompanyLicence (existing)
+    maybeSingle.mockResolvedValueOnce({ data: liveLic }); // ensureCompanyCustomer
+    vi.mocked(getStripe).mockReturnValue({
+      prices: { create: vi.fn().mockResolvedValue({ id: "price_x" }) },
+      checkout: { sessions: { create: vi.fn().mockResolvedValue({ url: "https://checkout.test/x" }) } },
+    } as unknown as Stripe);
+
+    const res = await createCardCheckout({ companyId: "co-1", ...baseInput });
+    expect(res).toMatchObject({ ok: true, url: "https://checkout.test/x" });
+
+    const payload = (upsert.mock.calls as unknown[][])[0][0] as Record<string, unknown>;
+    // Terms + customer ARE updated...
+    expect(payload).toMatchObject({
+      company_id: "co-1",
+      collection_method: "card",
+      seats: 10,
+      stripe_customer_id: "cus_co1",
+    });
+    // ...but the live access columns are left untouched for the webhook to advance.
+    expect(payload).not.toHaveProperty("status");
+    expect(payload).not.toHaveProperty("grace_until");
+    expect(payload).not.toHaveProperty("cancel_at_period_end");
+  });
+
+  it("marks a brand-new (no live licence) activation 'incomplete', as before", async () => {
+    maybeSingle.mockResolvedValueOnce({ data: null }); // getCompanyLicence (existing) → none
+    maybeSingle.mockResolvedValueOnce({ data: null }); // ensureCompanyCustomer → none → create
+    vi.mocked(getStripe).mockReturnValue({
+      customers: { create: vi.fn().mockResolvedValue({ id: "cus_new" }) },
+      prices: { create: vi.fn().mockResolvedValue({ id: "price_x" }) },
+      checkout: { sessions: { create: vi.fn().mockResolvedValue({ url: "https://checkout.test/y" }) } },
+    } as unknown as Stripe);
+
+    const res = await createCardCheckout({ companyId: "co-1", ...baseInput });
+    expect(res.ok).toBe(true);
+
+    const payload = (upsert.mock.calls as unknown[][])[0][0] as Record<string, unknown>;
+    expect(payload).toMatchObject({
+      status: "incomplete",
+      cancel_at_period_end: false,
+      grace_until: null,
+      stripe_customer_id: "cus_new",
+    });
   });
 });

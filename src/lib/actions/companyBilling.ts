@@ -108,6 +108,11 @@ export async function revokeCompanyAccess(formData: FormData): Promise<void> {
   const companyId = String(formData.get("companyId") ?? "");
   if (!companyId) return;
 
-  await revokeCompanyLicence(companyId);
+  const res = await revokeCompanyLicence(companyId);
   revalidatePath(`/admin/companies/${companyId}`);
+  // A failed Stripe cancel changes nothing in our DB (see revokeCompanyLicence) —
+  // tell the admin rather than letting it look done when it isn't.
+  if (!res.ok) {
+    redirect(`/admin/companies/${companyId}?billing=revoke_failed`);
+  }
 }
