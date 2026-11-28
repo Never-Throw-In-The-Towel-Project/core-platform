@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { fetchAllRows } from "@/lib/supabase/fetchAll";
 import { verifyCronRequest } from "@/lib/auth/cron";
 import { DIRECT_COMPANY_ID } from "@/lib/tenant/constants";
 import { startAppTrial } from "@/lib/billing/trial";
@@ -39,25 +40,48 @@ export async function GET(request: NextRequest) {
 
   // Every Direct-company member (only they are B2C-gated; partner members + admins
   // already have full access, so a trial would be meaningless for them).
-  const { data: members, error } = await admin
-    .from("profiles")
-    .select("id")
-    .eq("company_id", DIRECT_COMPANY_ID)
-    .eq("role", "employee");
-  if (error) {
+  // Paged (finding E6/E7): a B2C Direct base over 1000 would otherwise be truncated
+  // to an arbitrary 1000, silently skipping the rest from the grace trial + email.
+  // Ordered by the PK. fetchAllRows throws on error → same fail-loud 500 as before.
+  let ids: string[];
+  try {
+    const members = await fetchAllRows<{ id: string }>((from, to) =>
+      admin
+        .from("profiles")
+        .select("id")
+        .eq("company_id", DIRECT_COMPANY_ID)
+        .eq("role", "employee")
+        .order("id", { ascending: true })
+        .range(from, to)
+    );
+    ids = members.map((m) => m.id);
+  } catch {
     return NextResponse.json({ error: "failed to load members" }, { status: 500 });
   }
-  const ids = (members ?? []).map((m) => m.id as string);
 
   if (dryRun) {
     // Read-only preview: who WOULD get a trial — mirrors startAppTrial's guards
     // (no prior trial, no Stripe subscription) as two bulk reads.
-    const [{ data: trialed }, { data: stripeSubs }] = await Promise.all([
-      admin.from("billing_customers").select("user_id").not("trial_started_at", "is", null),
-      admin.from("subscriptions").select("user_id").eq("source", "stripe"),
+    const [trialed, stripeSubs] = await Promise.all([
+      fetchAllRows<{ user_id: string }>((from, to) =>
+        admin
+          .from("billing_customers")
+          .select("user_id")
+          .not("trial_started_at", "is", null)
+          .order("user_id", { ascending: true })
+          .range(from, to)
+      ),
+      fetchAllRows<{ user_id: string }>((from, to) =>
+        admin
+          .from("subscriptions")
+          .select("user_id")
+          .eq("source", "stripe")
+          .order("user_id", { ascending: true })
+          .range(from, to)
+      ),
     ]);
-    const trialedSet = new Set((trialed ?? []).map((r) => r.user_id as string));
-    const stripeSet = new Set((stripeSubs ?? []).map((r) => r.user_id as string));
+    const trialedSet = new Set(trialed.map((r) => r.user_id));
+    const stripeSet = new Set(stripeSubs.map((r) => r.user_id));
     const eligible = ids.filter((id) => !trialedSet.has(id) && !stripeSet.has(id)).length;
     return NextResponse.json({ ok: true, dryRun: true, total: ids.length, wouldGrant: eligible });
   }

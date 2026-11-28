@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { fetchAllRows } from "@/lib/supabase/fetchAll";
 import { verifyCronRequest } from "@/lib/auth/cron";
 import { getUserEmail, sendTrialEndingEmail } from "@/lib/billing/notifications";
 
@@ -35,22 +36,31 @@ export async function GET(request: NextRequest) {
   const windowEnd = new Date(now.getTime() + REMINDER_WINDOW_DAYS * DAY_MS);
 
   // Trialing app-trials ending within the window that we haven't reminded yet.
-  const { data: rows, error } = await admin
-    .from("subscriptions")
-    .select("user_id, trial_end")
-    .eq("source", "app_trial")
-    .eq("status", "trialing")
-    .is("trial_reminder_sent_at", null)
-    .not("trial_end", "is", null)
-    .gte("trial_end", now.toISOString())
-    .lte("trial_end", windowEnd.toISOString());
-
-  if (error) {
+  // Paged + ORDERED (finding E6/E7): an un-paged read truncates at the 1000-row cap,
+  // so a day with >1000 trials ending in the window would under-remind and a trial
+  // truncated out on its final eligible day could miss its reminder entirely.
+  // Ordered by the PK. fetchAllRows throws on error → same fail-loud 500 as before.
+  let rows: Array<{ user_id: string; trial_end: string | null }>;
+  try {
+    rows = await fetchAllRows<{ user_id: string; trial_end: string | null }>((from, to) =>
+      admin
+        .from("subscriptions")
+        .select("user_id, trial_end")
+        .eq("source", "app_trial")
+        .eq("status", "trialing")
+        .is("trial_reminder_sent_at", null)
+        .not("trial_end", "is", null)
+        .gte("trial_end", now.toISOString())
+        .lte("trial_end", windowEnd.toISOString())
+        .order("user_id", { ascending: true })
+        .range(from, to)
+    );
+  } catch {
     return NextResponse.json({ error: "failed to load trials" }, { status: 500 });
   }
 
   let reminded = 0;
-  for (const row of rows ?? []) {
+  for (const row of rows) {
     const userId = row.user_id as string;
     const trialEnd = row.trial_end as string | null;
     if (!trialEnd) continue;
