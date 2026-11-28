@@ -112,10 +112,12 @@ Employer-paid licensing, HQ-managed. Decisions locked with the product owner:
 service-role client (billing stays invisible to members). A CHECK blocks a row for the DIRECT
 (B2C) company.
 
-**Phase 2 PR breakdown:** **B1** schema (this) · **B2** resolver rule-2 refinement (company
-billing + grace) · **B3** HQ Admin-Centre billing surface (card/invoice create + cancel;
-read-only HR card) · **B4** company Stripe webhook sync (+ `grace_until` on `past_due`) ·
-**B5** company lapse/expiry comms.
+**Phase 2 PR breakdown:** **B1** schema ✅ · **B2** resolver rule-2 refinement (company billing
++ grace) ✅ · **B3** HQ Admin-Centre billing panel — grant/update **complimentary** access
+(`comp`) + revoke, recording the terms; no Stripe yet · **B4** Stripe company billing (invoice
+via send-invoice + card via Checkout) **and** the webhook sync (`grace_until` on `past_due`) +
+the read-only HR licence card — the Stripe object creation and its status sync land together ·
+**B5** company lapse/expiry comms (HQ + HR email).
 
 ---
 

@@ -4,6 +4,7 @@ import { requireNtittAdmin } from "@/lib/auth/dal";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { DEFAULT_SKIN } from "@/lib/app/skin";
 import { EditCompanyForm, type EditableCompany } from "@/components/admin/EditCompanyForm";
+import { CompanyBillingPanel } from "@/components/admin/CompanyBillingPanel";
 
 const ROOT_DOMAIN = process.env.NEXT_PUBLIC_APP_ROOT_DOMAIN || "neverthrowinthetowel.uk";
 
@@ -56,6 +57,8 @@ export default async function EditCompanyPage({ params }: { params: Promise<{ id
       <div className="mt-8">
         <EditCompanyForm company={company} defaultPrimaryColor={DEFAULT_SKIN} />
       </div>
+
+      <CompanyBillingPanel companyId={company.id} />
     </main>
   );
 }
