@@ -18,8 +18,18 @@ function rowEmail(b: EventBookingWithIdentity): string {
 
 function matches(b: EventBookingWithIdentity, q: string): boolean {
   if (!q) return true;
+  const needle = q.toLowerCase();
   const hay = `${rowName(b)} ${rowEmail(b)}`.toLowerCase();
-  return hay.includes(q.toLowerCase());
+  if (hay.includes(needle)) return true;
+  // Phone search (NTITT roster; the field is null elsewhere): compare digits
+  // only, so "07400 123", "+44 7400" and "7400123" all find +447400123456.
+  const digits = q.replace(/\D/g, "");
+  if (digits.length >= 3 && b.contact_phone) {
+    const stored = b.contact_phone.replace(/\D/g, "");
+    const national = stored.startsWith("44") ? `0${stored.slice(2)}` : stored;
+    return stored.includes(digits) || national.includes(digits);
+  }
+  return false;
 }
 
 /** Trigger a browser download of a CSV string the server assembled. */
@@ -46,11 +56,14 @@ export function EventRosterPanel({
   confirmed,
   waitlisted,
   capacity,
+  showContact = false,
 }: {
   eventId: string;
   confirmed: EventBookingWithIdentity[];
   waitlisted: EventBookingWithIdentity[];
   capacity: number | null;
+  /** NTITT Admin HQ only: show attendees' mobile numbers + WhatsApp links. */
+  showContact?: boolean;
 }) {
   const [query, setQuery] = useState("");
   const [exporting, startExport] = useTransition();
@@ -80,6 +93,9 @@ export function EventRosterPanel({
   const shownConfirmed = useMemo(() => confirmed.filter((b) => matches(b, query)), [confirmed, query]);
   const shownWaitlisted = useMemo(() => waitlisted.filter((b) => matches(b, query)), [waitlisted, query]);
   const total = confirmed.length + waitlisted.length;
+  const missingPhone = showContact
+    ? [...confirmed, ...waitlisted].filter((b) => !b.contact_phone).length
+    : 0;
 
   // The CSV is assembled server-side (exportEventRoster) so it can fill in member
   // emails, which live on auth.users and never reach this client component.
@@ -105,6 +121,14 @@ export function EventRosterPanel({
             {waitlisted.length > 0 ? ` · ${waitlisted.length} on the waitlist` : ""}
           </p>
           <CapacityMeter confirmed={confirmed.length} capacity={capacity} className="mt-2 max-w-xs" />
+          {missingPhone > 0 && (
+            <p className="mt-2 text-xs font-semibold text-brand-accent-deep">
+              {missingPhone === 1
+                ? "1 attendee has no mobile number on file"
+                : `${missingPhone} attendees have no mobile number on file`}{" "}
+              — they booked before numbers were required.
+            </p>
+          )}
         </div>
         <button
           type="button"
@@ -131,7 +155,7 @@ export function EventRosterPanel({
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search name or email…"
+          placeholder={showContact ? "Search name, email or number…" : "Search name or email…"}
           aria-label="Search the roster"
           className="mt-4 w-full border border-rule-border bg-transparent px-3 py-2 text-sm placeholder:text-muted/60"
         />
@@ -142,7 +166,12 @@ export function EventRosterPanel({
         {query && shownConfirmed.length === 0 && confirmed.length > 0 ? (
           <p className="mt-2 text-sm text-muted">No confirmed bookings match “{query}”.</p>
         ) : (
-          <EventRosterList rows={shownConfirmed} onRemove={onRemoveBooking} pendingId={pendingBookingId} />
+          <EventRosterList
+            rows={shownConfirmed}
+            onRemove={onRemoveBooking}
+            pendingId={pendingBookingId}
+            showContact={showContact}
+          />
         )}
       </div>
 
@@ -157,6 +186,7 @@ export function EventRosterPanel({
               onRemove={onRemoveBooking}
               onPromote={onPromoteBooking}
               pendingId={pendingBookingId}
+              showContact={showContact}
             />
           )}
         </div>

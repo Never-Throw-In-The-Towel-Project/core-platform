@@ -23,6 +23,7 @@ import {
 import { notifyEventBookers, notifyPromotedBooking, notifyEventGuests } from "@/lib/events/notify";
 import { eventChangeNotice } from "@/lib/events/changeNotice";
 import { buildRosterCsv, rosterCsvFilename, type RosterCsvRow } from "@/lib/events/rosterCsv";
+import { formatPhoneForDisplay, normalizePhone } from "@/lib/phone/normalize";
 
 const uuid = z.string().uuid();
 
@@ -45,22 +46,54 @@ function zodToFieldErrors(error: z.ZodError): EventFieldErrors {
 // is only for a friendly message.
 // ============================================================================
 
-/** Book (or re-book) the caller onto an event. Returns confirmed/waitlisted state in the message. */
+/** Shown when book_event() refuses for want of a phone number on file. */
+const PHONE_REQUIRED_TO_BOOK_MESSAGE =
+  "Add your mobile number to book — we need it to contact you about the event.";
+
+/**
+ * Book (or re-book) the caller onto an event. Returns confirmed/waitlisted state
+ * in the message.
+ *
+ * A phone number on file is MANDATORY to book (book_event() enforces it at the
+ * database). A member without one -- they predate signup collecting it, or were
+ * invited by their company -- gets a phone field on the event page; when that
+ * form posts a `phone`, it's validated and saved to their own profile FIRST
+ * (same normalisation + column grant as Settings' updatePhone), then the booking
+ * runs, so it's one tap. An invalid number stops before anything is written.
+ */
 export async function bookEvent(
   _prev: RoutineActionState,
   formData: FormData
 ): Promise<RoutineActionState> {
-  await verifySession();
+  const session = await verifySession();
   const parsed = uuid.safeParse(formData.get("eventId"));
   if (!parsed.success) return { status: "error", message: "That event could not be found." };
   const eventId = parsed.data;
   const slug = typeof formData.get("slug") === "string" ? String(formData.get("slug")) : null;
+  const typedPhone = formData.get("phone");
 
   let bookedStatus: string;
   try {
     const supabase = await createClient();
+
+    if (typedPhone !== null) {
+      const phone = normalizePhone(typedPhone);
+      if (!phone.ok) return { status: "error", message: phone.message };
+      const { error: phoneError } = await supabase
+        .from("profiles")
+        .update({ phone: phone.e164 })
+        .eq("id", session.userId);
+      if (phoneError) {
+        return { status: "error", message: "Couldn’t save your mobile number just now. Please try again." };
+      }
+      revalidatePath("/settings");
+    }
+
     const { data, error } = await supabase.rpc("book_event", { p_event_id: eventId });
     if (error) {
+      if (error.message?.includes("phone number required")) {
+        return { status: "error", message: PHONE_REQUIRED_TO_BOOK_MESSAGE };
+      }
       // book_event raises "event not bookable" / "event not found" for a draft,
       // cancelled, or wrong-company event -- all surface as the same friendly line.
       return { status: "error", message: "You can’t book onto this event right now. It may be full or no longer available." };
@@ -592,6 +625,12 @@ export async function deleteEvent(
  * auth-API call per attendee on each render. Both authors: ntitt_admin (any
  * event) and hr_admin (their own company's only). The old client-side export
  * left every member's Email column blank; this fills it.
+ *
+ * Contact numbers are NTITT-ADMIN ONLY: an ntitt_admin's export adds a Phone
+ * column (member profiles.phone / guest guest_phone) and names members by their
+ * real name, matching the Admin HQ roster. An hr_admin's export is unchanged --
+ * no phone is read, and members keep their display name -- because employers
+ * never see staff numbers.
  */
 export async function exportEventRoster(
   eventId: string
@@ -623,33 +662,52 @@ export async function exportEventRoster(
     // CSV. "confirmed" sorts before "waitlisted" and then by booking time;
     // `id` is the paging tiebreaker that keeps a total order while preserving
     // that output order.
-    const bookings = await fetchAllRows<{
+    const includeContact = profile.role === "ntitt_admin";
+    // Typed as plain `string` (not a literal union) so the query builder doesn't
+    // try to parse a conditional column list.
+    const bookingColumns: string = includeContact
+      ? "status, user_id, guest_name, guest_email, guest_phone, created_at"
+      : "status, user_id, guest_name, guest_email, created_at";
+    const profileColumns: string = includeContact ? "id, display_name, full_name, phone" : "id, display_name";
+    type ExportBooking = {
       status: string;
       user_id: string | null;
       guest_name: string | null;
       guest_email: string | null;
+      guest_phone?: string | null;
       created_at: string;
-    }>((from, to) =>
+    };
+    const bookings = await fetchAllRows<ExportBooking>((from, to) =>
       admin
         .from("event_bookings")
-        .select("status, user_id, guest_name, guest_email, created_at")
+        .select(bookingColumns)
         .eq("event_id", parsed.data)
         .in("status", ["confirmed", "waitlisted"])
         .order("status", { ascending: true })
         .order("created_at", { ascending: true })
         .order("id", { ascending: true })
         .range(from, to)
+        .overrideTypes<ExportBooking[], { merge: false }>()
     );
 
     const memberIds = Array.from(new Set(bookings.filter((b) => b.user_id).map((b) => b.user_id as string)));
     const nameById = new Map<string, string>();
     const emailById = new Map<string, string>();
+    const phoneById = new Map<string, string>();
     if (memberIds.length > 0) {
-      const profs = await fetchAllRows<{ id: string; display_name: string }>((from, to) =>
-        admin.from("profiles").select("id, display_name").in("id", memberIds).order("id", { ascending: true }).range(from, to)
+      type ExportProfile = { id: string; display_name: string; full_name?: string | null; phone?: string | null };
+      const profs = await fetchAllRows<ExportProfile>((from, to) =>
+        admin
+          .from("profiles")
+          .select(profileColumns)
+          .in("id", memberIds)
+          .order("id", { ascending: true })
+          .range(from, to)
+          .overrideTypes<ExportProfile[], { merge: false }>()
       );
       for (const row of profs) {
-        nameById.set(row.id, row.display_name);
+        nameById.set(row.id, (includeContact && row.full_name?.trim()) || row.display_name);
+        if (includeContact && row.phone) phoneById.set(row.id, row.phone);
       }
       // Member emails are on auth.users, one lookup each (rosters are small).
       await Promise.all(
@@ -660,15 +718,22 @@ export async function exportEventRoster(
       );
     }
 
-    const rows: RosterCsvRow[] = bookings.map((b) => ({
-      status: b.status === "confirmed" ? "Confirmed" : "Waitlist",
-      name: b.user_id ? nameById.get(b.user_id) ?? "Member" : b.guest_name ?? b.guest_email ?? "Guest",
-      email: b.user_id ? emailById.get(b.user_id) ?? "" : b.guest_email ?? "",
-      type: b.user_id ? "Member" : "Guest",
-      bookedAt: b.created_at,
-    }));
+    const rows: RosterCsvRow[] = bookings.map((b) => {
+      const phone = includeContact ? (b.user_id ? phoneById.get(b.user_id) : b.guest_phone) ?? null : null;
+      return {
+        status: b.status === "confirmed" ? "Confirmed" : "Waitlist",
+        name: b.user_id ? nameById.get(b.user_id) ?? "Member" : b.guest_name ?? b.guest_email ?? "Guest",
+        email: b.user_id ? emailById.get(b.user_id) ?? "" : b.guest_email ?? "",
+        ...(includeContact ? { phone: phone ? formatPhoneForDisplay(phone) : "" } : {}),
+        type: b.user_id ? "Member" : "Guest",
+        bookedAt: b.created_at,
+      };
+    });
 
-    return { csv: buildRosterCsv(rows), filename: rosterCsvFilename(event.title) };
+    return {
+      csv: buildRosterCsv(rows, { includePhone: includeContact }),
+      filename: rosterCsvFilename(event.title),
+    };
   } catch {
     return { error: "Couldn’t build the roster export. Please try again." };
   }
@@ -828,7 +893,8 @@ export async function createCompanyEvent(
 
 // ============================================================================
 // GUEST booking (Phase 2). A logged-out visitor books a published GLOBAL event
-// with just a name + email. DOUBLE OPT-IN: this creates a 'pending' row (holds
+// with a name, email and mobile number (the number is mandatory to attend, same
+// as for members -- NTITT contacts attendees, sometimes on WhatsApp). DOUBLE OPT-IN: this creates a 'pending' row (holds
 // no seat) and emails a tokenised confirm link; the seat is only claimed when
 // they click it (confirm_guest_booking, via /api/events/confirm). Written with
 // the service-role client because there is no anon INSERT policy on bookings.
@@ -838,6 +904,14 @@ const GuestBookingSchema = z.object({
   eventId: uuid,
   name: z.string().trim().min(1, "Add your name.").max(100),
   email: z.string().trim().email("Enter a valid email address.").max(200),
+  phone: z.string().transform((value, ctx) => {
+    const result = normalizePhone(value);
+    if (!result.ok) {
+      ctx.addIssue({ code: "custom", message: result.message });
+      return z.NEVER;
+    }
+    return result.e164;
+  }),
 });
 
 export async function requestGuestBooking(
@@ -848,11 +922,15 @@ export async function requestGuestBooking(
     eventId: formData.get("eventId"),
     name: formData.get("name"),
     email: formData.get("email"),
+    phone: formData.get("phone") ?? "",
   });
   if (!parsed.success) {
-    return { status: "error", message: parsed.error.issues[0]?.message ?? "Please check your name and email." };
+    return {
+      status: "error",
+      message: parsed.error.issues[0]?.message ?? "Please check your name, email and mobile number.",
+    };
   }
-  const { eventId, name } = parsed.data;
+  const { eventId, name, phone } = parsed.data;
   const email = parsed.data.email.toLowerCase();
   const slug = typeof formData.get("slug") === "string" ? String(formData.get("slug")) : null;
 
@@ -896,7 +974,7 @@ export async function requestGuestBooking(
     // link, throttled), or tell them they're already in.
     const { data: existing } = await admin
       .from("event_bookings")
-      .select("id, status, guest_name, updated_at")
+      .select("id, status, guest_name, guest_phone, updated_at")
       .eq("event_id", eventId)
       .eq("guest_email", email)
       .neq("status", "cancelled")
@@ -908,6 +986,18 @@ export async function requestGuestBooking(
     if (existing) {
       if (existing.status === "confirmed" || existing.status === "waitlisted") {
         return { status: "success", message: "You’re already booked onto this one — check your email for the details." };
+      }
+      // A pending request from before phones were required has none: fill it in.
+      // A number already on the request is never overwritten from this public,
+      // unauthenticated form -- otherwise anyone who knew a guest's email could
+      // swap the contact number on their booking. (To change it, the guest
+      // cancels from their email link and books again.)
+      if (!existing.guest_phone) {
+        await admin
+          .from("event_bookings")
+          .update({ guest_phone: phone })
+          .eq("id", existing.id as string)
+          .is("guest_phone", null);
       }
       // ANTI EMAIL-BOMB: a pending booking already exists for this address, so
       // don't re-send the confirm email if one went out recently. Re-submitting
@@ -922,7 +1012,7 @@ export async function requestGuestBooking(
     } else {
       const { data: inserted, error } = await admin
         .from("event_bookings")
-        .insert({ event_id: eventId, guest_name: name, guest_email: email, status: "pending" })
+        .insert({ event_id: eventId, guest_name: name, guest_email: email, guest_phone: phone, status: "pending" })
         .select("id")
         .single();
       if (error || !inserted) return { status: "error", message: "Couldn’t start your booking. Please try again." };

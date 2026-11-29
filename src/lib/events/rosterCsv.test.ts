@@ -32,6 +32,46 @@ describe("buildRosterCsv", () => {
   });
 });
 
+describe("buildRosterCsv phone column (NTITT Admin HQ export)", () => {
+  const row: RosterCsvRow = {
+    status: "Confirmed",
+    name: "Mia Member",
+    email: "mia@work.co",
+    phone: "+44 7400 123456",
+    type: "Member",
+    bookedAt: "2026-09-01T10:00:00Z",
+  };
+
+  it("adds a Phone column after Email only when asked", () => {
+    expect(buildRosterCsv([], { includePhone: true })).toBe(
+      '"Status","Name","Email","Phone","Type","Booked at"'
+    );
+    expect(buildRosterCsv([row])).not.toContain("7400");
+  });
+
+  it("writes the number as a text formula so spreadsheets don't mangle the leading +", () => {
+    const line = buildRosterCsv([row], { includePhone: true }).split("\r\n")[1];
+    expect(line).toBe('"Confirmed","Mia Member","mia@work.co","=""+44 7400 123456""","Member","2026-09-01T10:00:00Z"');
+  });
+
+  it("leaves the cell empty when no number is on file", () => {
+    const line = buildRosterCsv([{ ...row, phone: "" }], { includePhone: true }).split("\r\n")[1];
+    expect(line).toContain('"mia@work.co","","Member"');
+  });
+});
+
+describe("buildRosterCsv formula-injection guard", () => {
+  it.each(["=HYPERLINK(\"http://evil\")", "+1+1", "-2+3", "@SUM(A1)"])("neutralises a name starting %j", (name) => {
+    const csv = buildRosterCsv([{ status: "Confirmed", name, email: "", type: "Guest", bookedAt: "t" }]);
+    expect(csv.split("\r\n")[1]).toContain(`"'${name.replace(/"/g, '""')}"`);
+  });
+
+  it("leaves ordinary text alone", () => {
+    const csv = buildRosterCsv([{ status: "Confirmed", name: "Ann-Marie", email: "", type: "Guest", bookedAt: "t" }]);
+    expect(csv).toContain('"Ann-Marie"');
+  });
+});
+
 describe("rosterCsvFilename", () => {
   it("slugifies the title", () => {
     expect(rosterCsvFilename("Cold Plunge River Dip")).toBe("cold-plunge-river-dip-roster.csv");

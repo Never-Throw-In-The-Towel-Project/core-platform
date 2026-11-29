@@ -9,6 +9,8 @@ import { PushNotificationToggle } from "@/components/settings/PushNotificationTo
 import { DeleteAccountForm } from "@/components/settings/DeleteAccountForm";
 import { GuidelinesList } from "@/components/community/GuidelinesList";
 import { BillingSection } from "@/components/settings/BillingSection";
+import { PhoneForm } from "@/components/settings/PhoneForm";
+import { formatPhoneForDisplay } from "@/lib/phone/normalize";
 
 // The ?billing= banner the billing actions redirect back with (startTrial →
 // trial; createCheckout → success/cancelled/unavailable; portal → unavailable).
@@ -86,6 +88,12 @@ export default async function SettingsPage({
           currentDateOfBirth={profile.date_of_birth}
           currentPreference={profile.community_identity_preference}
         />
+        {profile.phone === null && (
+          <p id="add-phone" className="border border-brand-accent bg-brand-accent/[0.06] p-4 text-sm">
+            Add your mobile number below — you’ll need it to book onto any of our events.
+          </p>
+        )}
+        <PhoneForm currentPhone={profile.phone ? formatPhoneForDisplay(profile.phone) : null} />
       </div>
 
       <div className="mt-10 space-y-4">

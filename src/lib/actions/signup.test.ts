@@ -76,6 +76,7 @@ const validFields = {
   fullName: "New User",
   dateOfBirth: "1990-05-01",
   identityPreference: "anonymous",
+  phone: "07400 123456",
   consent: "yes",
 };
 
@@ -144,6 +145,30 @@ describe("signUp", () => {
     expect(signUpMock).not.toHaveBeenCalled();
   });
 
+  it("rejects a missing phone number before calling auth.signUp", async () => {
+    const { phone: _omit, ...withoutPhone } = validFields;
+    void _omit;
+    const state = await signUp(initialRoutineState, formData(withoutPhone));
+
+    expect(state).toEqual({ status: "error", message: "Enter your mobile number." });
+    expect(signUpMock).not.toHaveBeenCalled();
+  });
+
+  it("rejects an invalid phone number before calling auth.signUp", async () => {
+    const state = await signUp(initialRoutineState, formData({ ...validFields, phone: "12345" }));
+
+    expect(state.status).toBe("error");
+    expect(signUpMock).not.toHaveBeenCalled();
+  });
+
+  it("rejects a landline -- event updates go to a mobile (WhatsApp)", async () => {
+    const state = await signUp(initialRoutineState, formData({ ...validFields, phone: "020 7946 0123" }));
+
+    expect(state.status).toBe("error");
+    if (state.status === "error") expect(state.message).toMatch(/mobile number/i);
+    expect(signUpMock).not.toHaveBeenCalled();
+  });
+
   it("finalizes a genuinely new user via a GUARDED update scoped to the fresh self-signup row", async () => {
     signUpMock.mockResolvedValue({
       data: { user: { id: "new-user-id", identities: [{ id: "identity-1" }] }, session: null },
@@ -172,6 +197,8 @@ describe("signUp", () => {
       display_name: generateAnonHandle("new-user-id"),
       date_of_birth: validFields.dateOfBirth,
       community_identity_preference: "anonymous",
+      // Stored normalised to E.164, whatever spacing/prefix was typed.
+      phone: "+447400123456",
       tc_version: CURRENT_TERMS_VERSION,
       tc_agreed_at: expect.any(String),
     });

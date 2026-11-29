@@ -1089,6 +1089,34 @@ end
 $$;
 reset role;
 
+-- ---- PHONE REQUIRED (20261129150000): book_event refuses a member with no
+-- number on file -- the requirement is enforced at the database, not just the
+-- UI, since any session can call the function directly. usera has no phone yet.
+select set_config('request.jwt.claim.sub', 'a0000000-0000-0000-0000-00000000000a', false);
+select set_config('request.jwt.claim.role', 'authenticated', false);
+set role authenticated;
+do $$
+declare n int;
+begin
+  begin
+    perform public.book_event('ea000000-0000-0000-0000-0000000000e1');
+    raise exception 'FAIL phone-required: book_event booked a member with no phone on file';
+  exception when others then
+    if sqlerrm not like '%phone number required%' then raise; end if;
+  end;
+  select count(*) into n from public.event_bookings
+    where event_id = 'ea000000-0000-0000-0000-0000000000e1' and user_id = 'a0000000-0000-0000-0000-00000000000a';
+  if n <> 0 then raise exception 'FAIL phone-required: a refused booking still wrote a row'; end if;
+  raise notice 'PASS  8p* live: book_event refuses a member with no phone on file (and writes nothing)';
+end
+$$;
+reset role;
+select set_config('request.jwt.claim.sub', '', false);
+
+-- Every member who books below has a number on file.
+update public.profiles set phone = '+447400100001' where id = 'a0000000-0000-0000-0000-00000000000a';
+update public.profiles set phone = '+447400100002' where id = 'b0000000-0000-0000-0000-00000000000b';
+
 -- ---- as usera (Company A, not admin) ----
 select set_config('request.jwt.claim.sub', 'a0000000-0000-0000-0000-00000000000a', false);
 select set_config('request.jwt.claim.role', 'authenticated', false);
@@ -1321,9 +1349,9 @@ $$;
 -- ============================================================================
 insert into public.events (id, company_id, title, slug, starts_at, capacity, is_published) values
   ('ea000000-0000-0000-0000-0000000000e5', null, 'Guest dip', 'guest-dip', now() + interval '10 days', 1, true);
-insert into public.event_bookings (id, event_id, guest_name, guest_email, status) values
-  ('9b000000-0000-0000-0000-0000000000b1', 'ea000000-0000-0000-0000-0000000000e5', 'Guest One', 'guest1@x.test', 'pending'),
-  ('9b000000-0000-0000-0000-0000000000b2', 'ea000000-0000-0000-0000-0000000000e5', 'Guest Two', 'guest2@x.test', 'pending');
+insert into public.event_bookings (id, event_id, guest_name, guest_email, guest_phone, status) values
+  ('9b000000-0000-0000-0000-0000000000b1', 'ea000000-0000-0000-0000-0000000000e5', 'Guest One', 'guest1@x.test', '+447400200001', 'pending'),
+  ('9b000000-0000-0000-0000-0000000000b2', 'ea000000-0000-0000-0000-0000000000e5', 'Guest Two', 'guest2@x.test', '+447400200002', 'pending');
 
 do $$
 declare cc int; s1 text; s2 text; b2 text;
@@ -1359,8 +1387,8 @@ $$;
 -- ---- guest functions are service_role-only: anon + authenticated are BLOCKED --
 -- (regression guard for the default-PUBLIC-execute-grant bug: without the REVOKE
 -- in 20260820000000, either role could call these directly and bypass the token.)
-insert into public.event_bookings (id, event_id, guest_name, guest_email, status) values
-  ('9b000000-0000-0000-0000-0000000000b3', 'ea000000-0000-0000-0000-0000000000e5', 'Guest Three', 'guest3@x.test', 'pending');
+insert into public.event_bookings (id, event_id, guest_name, guest_email, guest_phone, status) values
+  ('9b000000-0000-0000-0000-0000000000b3', 'ea000000-0000-0000-0000-0000000000e5', 'Guest Three', 'guest3@x.test', '+447400200003', 'pending');
 
 set role anon;
 do $$
@@ -2624,6 +2652,107 @@ begin
   raise notice 'PASS  34 podcast_guest_consented_at UPDATE revoked (service-role-only proof); opt-in/anonymity kept';
 end
 $$;
+
+-- ---------------------------------------------------------------------------
+-- 35  Phone numbers (20261129150000). profiles.phone + event_bookings.guest_phone
+--     exist, only accept E.164, the member can set their own number but never
+--     read anyone else's, and every NEW guest booking must carry one -- while a
+--     guest row from before the rule can still be confirmed/cancelled.
+-- ---------------------------------------------------------------------------
+do $$
+declare
+  pending_id uuid := '9b000000-0000-0000-0000-0000000000c1';
+begin
+  if not exists (select 1 from information_schema.columns
+                 where table_schema='public' and table_name='profiles' and column_name='phone') then
+    raise exception 'profiles.phone missing';
+  end if;
+  if not exists (select 1 from information_schema.columns
+                 where table_schema='public' and table_name='event_bookings' and column_name='guest_phone') then
+    raise exception 'event_bookings.guest_phone missing';
+  end if;
+
+  -- Column grants: member-writable through their own session; never anon.
+  if not has_column_privilege('authenticated','public.profiles','phone','update') then
+    raise exception 'authenticated cannot UPDATE profiles.phone (breaks Settings + book-time prompt)';
+  end if;
+  if has_column_privilege('anon','public.profiles','phone','update') then
+    raise exception 'anon can UPDATE profiles.phone';
+  end if;
+  if has_column_privilege('anon','public.profiles','phone','select') then
+    raise exception 'anon can SELECT profiles.phone';
+  end if;
+  if has_column_privilege('anon','public.event_bookings','guest_phone','select') then
+    raise exception 'anon can SELECT event_bookings.guest_phone';
+  end if;
+
+  -- E.164 CHECKs: free text is refused at the database.
+  begin
+    update public.profiles set phone = '07400 123456' where id = 'a0000000-0000-0000-0000-00000000000a';
+    raise exception 'FAIL phone-format: profiles.phone accepted a non-E.164 value';
+  exception when check_violation then null;
+  end;
+  begin
+    insert into public.event_bookings (event_id, guest_name, guest_email, guest_phone, status)
+    values ('ea000000-0000-0000-0000-0000000000e5', 'Bad', 'bad@x.test', 'call me', 'pending');
+    raise exception 'FAIL phone-format: guest_phone accepted a non-E.164 value';
+  exception when check_violation then null;
+  end;
+
+  -- A new guest booking without a phone is refused...
+  begin
+    insert into public.event_bookings (event_id, guest_name, guest_email, status)
+    values ('ea000000-0000-0000-0000-0000000000e5', 'No Phone', 'nophone@x.test', 'pending');
+    raise exception 'FAIL guest-phone: a guest booking was created without a phone';
+  exception when not_null_violation then null;
+  end;
+
+  -- ...but a guest row from BEFORE the rule (simulated: trigger off for the
+  -- insert) can still change status, so pre-existing pending bookings confirm.
+  alter table public.event_bookings disable trigger event_bookings_require_guest_phone;
+  insert into public.event_bookings (id, event_id, guest_name, guest_email, status)
+  values (pending_id, 'ea000000-0000-0000-0000-0000000000e5', 'Legacy Guest', 'legacy@x.test', 'pending');
+  alter table public.event_bookings enable trigger event_bookings_require_guest_phone;
+  update public.event_bookings set status = 'cancelled', updated_at = now() where id = pending_id;
+  -- ...and it can be given a number later (the guest re-submits the form).
+  update public.event_bookings set guest_phone = '+447400200009' where id = pending_id;
+  -- Once set, a guest's number can't be cleared.
+  begin
+    update public.event_bookings set guest_phone = null where id = pending_id;
+    raise exception 'FAIL guest-phone: a guest booking''s number was cleared';
+  exception when not_null_violation then null;
+  end;
+  delete from public.event_bookings where id = pending_id;
+
+  -- Member bookings never need guest_phone (their number lives on profiles).
+  if exists (select 1 from public.event_bookings where user_id is not null and guest_phone is not null) then
+    raise exception 'FAIL guest-phone: a member booking carries a guest_phone';
+  end if;
+
+  raise notice 'PASS  35 phone columns E.164-checked; member-writable, never anon; new guest bookings require one';
+end
+$$;
+
+-- 35b LIVE: a member sets their own number, and can't read another member's.
+select set_config('request.jwt.claim.sub', 'a0000000-0000-0000-0000-00000000000a', false);
+select set_config('request.jwt.claim.role', 'authenticated', false);
+set role authenticated;
+do $$
+declare mine text; theirs int;
+begin
+  update public.profiles set phone = '+447400100011' where id = 'a0000000-0000-0000-0000-00000000000a';
+  select phone into mine from public.profiles where id = 'a0000000-0000-0000-0000-00000000000a';
+  if mine is distinct from '+447400100011' then
+    raise exception 'FAIL phone-self: member could not set their own number (got %)', mine;
+  end if;
+  select count(*) into theirs from public.profiles where id = 'b0000000-0000-0000-0000-00000000000b';
+  if theirs <> 0 then raise exception 'FAIL phone-privacy: a member can read another member''s profile row'; end if;
+  raise notice 'PASS  35b live: member sets own phone; another member''s row (and number) is invisible';
+end
+$$;
+reset role;
+select set_config('request.jwt.claim.sub', '', false);
+select set_config('request.jwt.claim.role', '', false);
 
 \echo ''
 \echo 'ALL ASSERTIONS PASSED'

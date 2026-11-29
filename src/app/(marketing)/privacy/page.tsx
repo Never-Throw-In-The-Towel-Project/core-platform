@@ -22,7 +22,7 @@ export default function PrivacyPolicyPage() {
     <main className="mx-auto max-w-2xl px-6 py-12">
       <DraftNotice />
       <h1 className="text-3xl font-extrabold tracking-tight">Privacy Policy</h1>
-      <p className="mt-2 text-sm text-muted">Last updated: 14 August 2026</p>
+      <p className="mt-2 text-sm text-muted">Last updated: 29 November 2026</p>
 
       <H2>Who we are</H2>
       <P>
@@ -34,8 +34,10 @@ export default function PrivacyPolicyPage() {
 
       <H2>The data we collect</H2>
       <P>
-        <strong>Account data:</strong> your name or display name, email address, the company you belong
-        to, and your notification preferences. <strong>Wellbeing data you choose to enter:</strong> your
+        <strong>Account data:</strong> your name or display name, email address, mobile phone number, the
+        company you belong to, and your notification preferences. <strong>Event bookings:</strong> the events
+        you book onto; if you book as a guest without an account, the name, email address and mobile number
+        you give us. <strong>Wellbeing data you choose to enter:</strong> your
         morning and night routines, weekly and 30/90-day reviews, sleep score and day rating, self-reported
         steps, and anything you write in the community. <strong>Technical data:</strong> a session cookie
         so you stay signed in, and, if you turn them on, a push-notification subscription.
@@ -49,10 +51,18 @@ export default function PrivacyPolicyPage() {
         individual&apos;s answers, and never a total that could identify one person. We use your data to
         provide the service, send the reminders you ask for, and keep the platform safe.
       </P>
+      <P>
+        <strong>Your mobile number</strong> is required to book onto our events. We use it only to contact
+        you about events you have booked — for example event details, changes, and anything you need to
+        bring — by phone, text or WhatsApp. Only the NTITT team can see it; it is never shown to other
+        members or to your employer, and we never use it for marketing. You can change it at any time in
+        Settings.
+      </P>
 
       <H2>Lawful bases</H2>
       <P>
-        We rely on <strong>contract</strong> (to provide the service you or your employer signed up for),
+        We rely on <strong>contract</strong> (to provide the service you or your employer signed up for,
+        including running the events you book and contacting you about them),
         your <strong>consent</strong> (for optional things like notifications, community participation and
         the podcast), and our <strong>legitimate interests</strong> (to keep the service secure and
         working). Health-adjacent information you enter is treated as special-category data and handled with
@@ -63,7 +73,8 @@ export default function PrivacyPolicyPage() {
       <P>
         We use trusted processors to run the service: <strong>Supabase</strong> (database and
         authentication), <strong>Brevo</strong> (transactional email), <strong>Twilio</strong> (support
-        SMS, where enabled) and <strong>Vimeo</strong> (video hosting). They act on our instructions under
+        SMS, where enabled), <strong>Vimeo</strong> (video hosting) and, when we message you about an event
+        you have booked, <strong>WhatsApp</strong> (operated by Meta). They act on our instructions under
         data-processing terms. We do not sell your data. We may disclose data where the law requires it.
       </P>
 

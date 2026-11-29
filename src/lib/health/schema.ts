@@ -14,10 +14,21 @@
 // KEEP IN SYNC: when a migration adds a feature's core table, add its newest
 // table below (same discipline as GROUP_DEFS ↔ .env.example). Old, long-applied
 // tables don't need an entry -- only recent ones at risk of being un-pushed.
+// A migration that only ADDS A COLUMN the app writes to sets `column`: the
+// probe then selects that column, which errors when it doesn't exist yet.
 
-export const SCHEMA_SENTINELS: { schema: "public" | "private"; table: string; migration: string }[] = [
+export const SCHEMA_SENTINELS: {
+  schema: "public" | "private";
+  table: string;
+  column?: string;
+  migration: string;
+}[] = [
   { schema: "private", table: "habit_challenges", migration: "20260826000000_habit_clean_streak" },
   { schema: "private", table: "habit_check_ins", migration: "20260826000000_habit_clean_streak" },
+  // Signup writes profiles.phone and guest booking writes guest_phone: if this
+  // migration isn't pushed, both fail at runtime.
+  { schema: "public", table: "profiles", column: "phone", migration: "20261129150000_member_phone_numbers" },
+  { schema: "public", table: "event_bookings", column: "guest_phone", migration: "20261129150000_member_phone_numbers" },
 ];
 
 export type SchemaSentinel = (typeof SCHEMA_SENTINELS)[number];

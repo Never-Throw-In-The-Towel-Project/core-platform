@@ -30,6 +30,7 @@ export function SignupForm({ next }: { next?: string }) {
       dateOfBirth: String(formData.get("dateOfBirth") ?? ""),
       identityPreference: String(formData.get("identityPreference") ?? ""),
       email: String(formData.get("email") ?? ""),
+      phone: String(formData.get("phone") ?? ""),
       password: String(formData.get("password") ?? ""),
       confirmPassword: String(formData.get("confirmPassword") ?? ""),
       consent: formData.get("consent") === "yes",
@@ -75,6 +76,24 @@ export function SignupForm({ next }: { next?: string }) {
       <label className="text-sm">
         Email
         <input name="email" type="email" required autoComplete="email" className={inputClass} />
+      </label>
+      <label className="text-sm">
+        Mobile number
+        <input
+          name="phone"
+          type="tel"
+          required
+          autoComplete="tel"
+          inputMode="tel"
+          maxLength={40}
+          placeholder="07400 123456"
+          aria-describedby="phone-help"
+          className={inputClass}
+        />
+        <span id="phone-help" className="mt-1 block text-xs text-muted">
+          Needed to book onto our events. We’ll only use it to contact you about events you book, which
+          is sometimes on WhatsApp. Not a UK number? Start with your country code, e.g. +353.
+        </span>
       </label>
       <label className="text-sm">
         Password

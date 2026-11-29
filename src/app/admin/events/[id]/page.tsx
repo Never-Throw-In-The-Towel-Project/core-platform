@@ -22,7 +22,7 @@ export default async function AdminEventEditorPage({ params }: { params: Promise
   try {
     const supabase = await createClient();
     event = await getEventForAdmin(supabase, id);
-    if (event) bookings = await listBookingsForEvent(supabase, id);
+    if (event) bookings = await listBookingsForEvent(supabase, id, { includeContact: true });
   } catch {
     event = null;
   }
@@ -76,6 +76,7 @@ export default async function AdminEventEditorPage({ params }: { params: Promise
             confirmed={confirmed}
             waitlisted={waitlisted}
             capacity={event.capacity}
+            showContact
           />
         </div>
       </section>

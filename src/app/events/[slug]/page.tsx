@@ -146,6 +146,7 @@ export default async function EventDetailPage({
             slug={event.slug}
             myStatus={event.my_booking_status ?? null}
             isFull={isFull}
+            hasPhone={Boolean(member.phone)}
           />
         ) : (
           <div className="space-y-5">

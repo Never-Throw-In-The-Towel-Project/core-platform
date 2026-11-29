@@ -5,6 +5,8 @@ import { AccountSettingsCard } from "@/components/settings/AccountSettingsCard";
 import { InviteSuperAdminForm } from "@/components/admin/InviteSuperAdminForm";
 import { RevokePendingInviteForm } from "@/components/admin/RevokePendingInviteForm";
 import { revokeStaffInvite } from "@/lib/actions/invite";
+import { PhoneForm } from "@/components/settings/PhoneForm";
+import { formatPhoneForDisplay } from "@/lib/phone/normalize";
 
 /**
  * Admin Centre › Settings. Two things: the signed-in admin's own account
@@ -32,6 +34,9 @@ export default async function AdminSettingsPage() {
 
       <div className="mt-8">
         <AccountSettingsCard displayName={profile.display_name} email={session.email} showReminderLink />
+      </div>
+      <div className="mt-4">
+        <PhoneForm currentPhone={profile.phone ? formatPhoneForDisplay(profile.phone) : null} />
       </div>
 
       <section className="mt-12">

@@ -26,9 +26,9 @@ import { checkStorageReadiness, type StorageBucket } from "@/lib/health/storage"
  */
 export const dynamic = "force-dynamic";
 
-/** Does a sentinel's table exist? A `head` request round-trips to Postgres
- *  without returning any rows; a missing relation comes back as an error, so
- *  `!error` == the table exists. No row count -- existence only needs the
+/** Does a sentinel's table (or, when it names one, column) exist? A `head`
+ *  request round-trips to Postgres without returning any rows; a missing
+ *  relation or column comes back as an error, so `!error` == it exists. No row count -- existence only needs the
  *  round-trip, and `count: "exact"` would force a full COUNT(*) over every
  *  user's rows on each probe (service-role bypasses RLS), which we don't want.
  *
@@ -42,7 +42,7 @@ export const dynamic = "force-dynamic";
 async function sentinelExists(sentinel: SchemaSentinel): Promise<boolean> {
   try {
     const client = createAdminClient(sentinel.schema);
-    const { error } = await client.from(sentinel.table).select("*", { head: true });
+    const { error } = await client.from(sentinel.table).select(sentinel.column ?? "*", { head: true });
     return !error;
   } catch {
     return false;
