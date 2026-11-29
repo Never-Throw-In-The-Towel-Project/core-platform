@@ -2,13 +2,22 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { verifyCronRequest } from "@/lib/auth/cron";
 import { syncVimeoLibrary } from "@/lib/vimeo/sync";
+import { reconcileVimeoLibrary } from "@/lib/vimeo/reconcile";
 
 /**
- * Hourly auto-sync: pulls any newly-uploaded Vimeo videos into the platform,
- * AI-categorises them and publishes them live — the "constantly and
- * automatically feeding new uploads into the Brain and Library" behaviour the
- * operator asked for. Runs the SAME engine as the Brain's "Sync entire library"
- * button (lib/vimeo/sync.ts), so manual and automatic ingestion can't drift.
+ * Hourly Vimeo sync — keeps the Library in step with Vimeo in BOTH directions:
+ *
+ *  - IN  (syncVimeoLibrary): pulls any newly-uploaded videos into the platform,
+ *    AI-categorises them and publishes them live — the "constantly and
+ *    automatically feeding new uploads into the Brain and Library" behaviour the
+ *    operator asked for. Runs the SAME engine as the Brain's "Sync entire
+ *    library" button (lib/vimeo/sync.ts), so manual and automatic can't drift.
+ *
+ *  - OUT (reconcileVimeoLibrary): unpublishes any live video that's been deleted
+ *    or hidden on Vimeo, so a removed video stops showing a broken "this video
+ *    does not exist" player. Unpublish, not delete — the row/tags/progress are
+ *    kept; conservative + fail-safe (a failed or empty account scan retires
+ *    nothing). See lib/vimeo/reconcile.ts.
  *
  * Idempotent (dedup by vimeo_id — a re-run only ever adds what's genuinely new)
  * and bounded (imports at most a batch per tick; a large backlog drains over
@@ -49,5 +58,25 @@ export async function GET(request: NextRequest) {
         (result.more ? " (more remain — next tick continues)" : "")
     );
   }
-  return NextResponse.json({ ok: true, imported: result.imported, more: result.more });
+
+  // Reconcile the other direction: retire any published video that's gone from
+  // Vimeo (deleted / embedding turned off). Independent of the import above; its
+  // own fail-safes mean a failed or empty account scan unpublishes nothing.
+  const reconciled = await reconcileVimeoLibrary(supabase);
+  let retired = 0;
+  if (reconciled.status === "error") {
+    console.error("[cron:sync-vimeo-library] reconcile failed", reconciled.message);
+  } else if (reconciled.status === "skipped") {
+    console.warn(`[cron:sync-vimeo-library] reconcile skipped (${reconciled.reason})`);
+  } else if (reconciled.status === "success") {
+    retired = reconciled.retired;
+    if (retired > 0) {
+      console.log(
+        `[cron:sync-vimeo-library] retired ${retired} unavailable video(s)` +
+          (reconciled.more ? " (more to check — next tick continues)" : "")
+      );
+    }
+  }
+
+  return NextResponse.json({ ok: true, imported: result.imported, more: result.more, retired });
 }
