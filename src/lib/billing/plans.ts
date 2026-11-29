@@ -30,6 +30,16 @@ export function annualSavingPence(): number {
   return PRO_MONTHLY_PENCE * 12 - PRO_ANNUAL_PENCE;
 }
 
+/** The annual plan expressed per month (rounded to the penny), for "just £X a month" copy. */
+export function annualPerMonthPence(): number {
+  return Math.round(PRO_ANNUAL_PENCE / 12);
+}
+
+/** Display a pence amount as GBP, e.g. 2700 -> "£27.00". */
+export function formatGbp(pence: number): string {
+  return `£${(pence / 100).toFixed(2)}`;
+}
+
 /**
  * The Stripe Price ID for Pro at the given interval, from env (created in the
  * Stripe dashboard — test-mode IDs on Preview, live-mode in Production). Null

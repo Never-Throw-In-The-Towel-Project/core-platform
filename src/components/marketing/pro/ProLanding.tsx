@@ -1,14 +1,10 @@
 import Image from "next/image";
 import Link from "next/link";
-import {
-  ANNUAL_DISCOUNT_PCT,
-  PRO_ANNUAL_PENCE,
-  PRO_MONTHLY_PENCE,
-  TRIAL_DAYS,
-  annualSavingPence,
-} from "@/lib/billing/plans";
+import { ANNUAL_DISCOUNT_PCT, PRO_MONTHLY_PENCE, TRIAL_DAYS, formatGbp } from "@/lib/billing/plans";
 import { Eyebrow } from "@/components/marketing/home/shared";
-import { FAQS, FREE_FEATURES, HERO_VIDEO, PRO_FEATURES, SHOWCASES } from "./data";
+import { FaqList } from "@/components/marketing/pricing/FaqList";
+import { ProPlans } from "@/components/marketing/pricing/ProPlans";
+import { FAQS, HERO_VIDEO, SHOWCASES } from "./data";
 import { ProVideo } from "./ProVideo";
 
 /**
@@ -17,16 +13,11 @@ import { ProVideo } from "./ProVideo";
  * used by role. Every CTA feeds the existing funnel -- /signup -> onboarding ->
  * the gated app sends a free member to /upgrade, where the no-card trial and
  * Stripe Checkout live -- so this page holds no billing logic of its own.
- * Prices come from lib/billing/plans.ts (the same constants Checkout uses).
+ * Prices come from lib/billing/plans.ts (the same constants Checkout uses); the
+ * plan cards and FAQ accordion are shared with /pricing (components/marketing/pricing).
  */
 
 const SIGNUP_HREF = "/signup";
-// Logged-out visitors are sent through /login and returned here by the proxy.
-const UPGRADE_HREF = "/upgrade";
-
-function gbp(pence: number): string {
-  return `£${(pence / 100).toFixed(2)}`;
-}
 
 /** The primary red CTA -- every one feeds the signup -> trial funnel. */
 function PrimaryCta({ children, className = "" }: { children: React.ReactNode; className?: string }) {
@@ -156,17 +147,7 @@ function BodyAndMind() {
 }
 
 /* ---- Pricing (paper) ------------------------------------------------------- */
-function Check() {
-  return (
-    <svg viewBox="0 0 16 16" aria-hidden className="mt-[3px] h-4 w-4 shrink-0 text-brand-accent-deep">
-      <path d="M3 8.5 6.5 12 13 4.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="square" />
-    </svg>
-  );
-}
-
 function Pricing() {
-  const annualPerMonth = gbp(Math.round(PRO_ANNUAL_PENCE / 12));
-
   return (
     <section id="pricing" className="scroll-mt-20 bg-background px-6 py-16 text-foreground sm:py-24">
       <div className="mx-auto max-w-5xl">
@@ -179,69 +160,7 @@ function Pricing() {
             Try every Pro feature free for {TRIAL_DAYS} days — no card needed. Then pick the plan that suits you.
           </p>
         </div>
-
-        <div className="mx-auto mt-10 grid max-w-4xl grid-cols-1 gap-6 md:grid-cols-2">
-          {/* Monthly (second on phones so the better-value plan leads) */}
-          <div className="order-2 flex flex-col border border-rule-border bg-background p-7 sm:p-8 md:order-1">
-            <p className="text-xs font-extrabold uppercase tracking-[0.2em] text-muted">Monthly</p>
-            <p className="mt-4 flex items-baseline gap-1.5">
-              <span className="text-5xl font-extrabold tracking-tight">{gbp(PRO_MONTHLY_PENCE)}</span>
-              <span className="text-sm font-semibold text-muted">/ month</span>
-            </p>
-            <p className="mt-2 flex-1 text-sm text-muted">Billed monthly. Cancel any time.</p>
-            <Link
-              href={SIGNUP_HREF}
-              className="mt-7 inline-flex min-h-[52px] items-center justify-center border-2 border-foreground px-6 py-3 text-sm font-extrabold uppercase tracking-wide transition-colors hover:bg-foreground hover:text-background"
-            >
-              Start my free trial
-            </Link>
-          </div>
-
-          {/* Annual -- the highlighted plan */}
-          <div className="relative order-1 flex flex-col border-2 border-brand-accent-vivid bg-brand-background p-7 text-brand-foreground sm:p-8 md:order-2">
-            <span className="absolute -top-3 left-7 bg-brand-accent px-3 py-1 text-[11px] font-extrabold uppercase tracking-[0.16em] text-brand-accent-foreground">
-              Save {ANNUAL_DISCOUNT_PCT}%
-            </span>
-            <p className="text-xs font-extrabold uppercase tracking-[0.2em] text-muted-on-ink">Annual · Best value</p>
-            <p className="mt-4 flex items-baseline gap-1.5">
-              <span className="text-5xl font-extrabold tracking-tight">{gbp(PRO_ANNUAL_PENCE)}</span>
-              <span className="text-sm font-semibold text-muted-on-ink-2">/ year</span>
-            </p>
-            <p className="mt-2 flex-1 text-sm text-muted-on-ink-2">
-              Just {annualPerMonth} a month — you save {gbp(annualSavingPence())} a year.
-            </p>
-            <Link
-              href={SIGNUP_HREF}
-              className="mt-7 inline-flex min-h-[52px] items-center justify-center bg-brand-accent px-6 py-3 text-sm font-extrabold uppercase tracking-wide text-brand-accent-foreground transition-colors hover:bg-brand-accent-deep"
-            >
-              Start my free trial
-            </Link>
-          </div>
-        </div>
-
-        <div className="mx-auto mt-6 max-w-4xl border border-rule-border p-7 sm:p-8">
-          <p className="text-xs font-extrabold uppercase tracking-[0.2em] text-muted">Both plans include everything</p>
-          <ul className="mt-5 grid grid-cols-1 gap-x-8 gap-y-3 text-sm sm:grid-cols-2">
-            {PRO_FEATURES.map((f) => (
-              <li key={f} className="flex gap-3">
-                <Check />
-                <span>{f}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-
-        <div className="mx-auto mt-8 flex max-w-4xl flex-col gap-4 border-t border-rule-hairline pt-6 text-sm text-muted sm:flex-row sm:items-start sm:justify-between">
-          <p>
-            <span className="font-semibold text-foreground">Always free:</span> {FREE_FEATURES.join(" · ")}.
-          </p>
-          <p className="shrink-0">
-            Already a member?{" "}
-            <Link href={UPGRADE_HREF} className="font-semibold text-brand-accent-deep underline underline-offset-4">
-              Sign in to go Pro →
-            </Link>
-          </p>
-        </div>
+        <ProPlans />
       </div>
     </section>
   );
@@ -254,22 +173,7 @@ function Faqs() {
       <div className="mx-auto max-w-3xl">
         <Eyebrow>Questions</Eyebrow>
         <h2 className="mt-4 text-3xl font-extrabold tracking-tight">Good to know.</h2>
-        <div className="mt-8 border-t border-rule-border">
-          {FAQS.map((faq) => (
-            <details key={faq.q} className="group border-b border-rule-border">
-              <summary className="flex min-h-[56px] cursor-pointer list-none items-center justify-between gap-4 py-4 text-base font-extrabold tracking-tight [&::-webkit-details-marker]:hidden">
-                {faq.q}
-                <span
-                  aria-hidden
-                  className="text-2xl font-semibold leading-none text-brand-accent-deep transition-transform group-open:rotate-45"
-                >
-                  +
-                </span>
-              </summary>
-              <p className="pb-5 pr-8 text-[15px] leading-relaxed text-muted">{faq.a}</p>
-            </details>
-          ))}
-        </div>
+        <FaqList faqs={FAQS} />
       </div>
     </section>
   );
@@ -284,7 +188,7 @@ function ClosingCta() {
       <div className="relative z-10 mx-auto flex max-w-2xl flex-col items-center">
         <h2 className="text-3xl font-extrabold tracking-tight sm:text-4xl">Ready to make a change?</h2>
         <p className="mt-3 text-[15px] leading-relaxed text-muted-on-ink-2 sm:text-base">
-          {TRIAL_DAYS} days free, then {gbp(PRO_MONTHLY_PENCE)} a month — or save {ANNUAL_DISCOUNT_PCT}% when you pay
+          {TRIAL_DAYS} days free, then {formatGbp(PRO_MONTHLY_PENCE)} a month — or save {ANNUAL_DISCOUNT_PCT}% when you pay
           annually.
         </p>
         <PrimaryCta className="mt-8 w-full sm:w-auto">I&apos;m ready to make a change</PrimaryCta>
