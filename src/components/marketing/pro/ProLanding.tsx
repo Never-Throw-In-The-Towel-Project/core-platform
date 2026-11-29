@@ -8,7 +8,8 @@ import {
   annualSavingPence,
 } from "@/lib/billing/plans";
 import { Eyebrow } from "@/components/marketing/home/shared";
-import { FAQS, FREE_FEATURES, PRO_FEATURES, SHOWCASES } from "./data";
+import { FAQS, FREE_FEATURES, HERO_VIDEO, PRO_FEATURES, SHOWCASES } from "./data";
+import { ProVideo } from "./ProVideo";
 
 /**
  * The B2C Pro sales landing page (/pro), in the Modernist system (see
@@ -57,8 +58,9 @@ function Hero() {
   return (
     <section className="bg-brand-background px-6 py-16 text-center text-brand-foreground sm:py-24">
       <div className="mx-auto flex max-w-3xl flex-col items-center">
-        <Image src="/logo-mark.png" alt="Never Throw In The Towel" width={56} height={58} preload />
-        <p className="mt-6 text-xs font-extrabold uppercase tracking-[0.22em] text-brand-accent-light-2 sm:text-sm">
+        {/* No hero logo: the sticky nav already carries the mark, and dropping it
+            lifts the film into the first screen on a phone. */}
+        <p className="text-xs font-extrabold uppercase tracking-[0.22em] text-brand-accent-light-2 sm:text-sm">
           Your journey to a better you starts here
         </p>
         <h1 className="mt-5 text-[38px] font-extrabold leading-[1.05] tracking-tight sm:text-6xl">
@@ -66,7 +68,21 @@ function Hero() {
           <span className="block">Change Your Habits.</span>
           <span className="block text-brand-accent-light">Change Your Life.</span>
         </h1>
-        <p className="mt-7 max-w-xl text-base leading-relaxed text-brand-foreground sm:text-lg">
+      </div>
+
+      {/* The film, front and centre -- the "why" behind everything below. A
+          click-to-play facade, so it costs one poster image until pressed. */}
+      <figure className="mx-auto mt-10 max-w-4xl sm:mt-12">
+        <ProVideo youtubeId={HERO_VIDEO.youtubeId} title={HERO_VIDEO.title} />
+        <figcaption className="mt-4 flex items-center justify-center gap-3 text-[11px] font-extrabold uppercase tracking-[0.22em] text-muted-on-ink-2">
+          <span className="h-px w-8 bg-brand-accent-vivid" aria-hidden />
+          {HERO_VIDEO.caption}
+          <span className="h-px w-8 bg-brand-accent-vivid" aria-hidden />
+        </figcaption>
+      </figure>
+
+      <div className="mx-auto mt-10 flex max-w-3xl flex-col items-center">
+        <p className="max-w-xl text-base leading-relaxed text-brand-foreground sm:text-lg">
           Break negative thinking patterns, build healthier habits and take back control of your mental and physical
           wellbeing.
         </p>

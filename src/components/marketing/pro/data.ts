@@ -11,6 +11,17 @@
 import { TRIAL_DAYS } from "@/lib/billing/plans";
 
 /**
+ * The hero film -- "the why in why we do what we do". The ID is from the link
+ * NTITT supplied (youtube.com/watch?v=9VeBBTdgx9k); swap it here to change the
+ * film. `title` is the player's accessible name; `caption` sits beneath it.
+ */
+export const HERO_VIDEO = {
+  youtubeId: "9VeBBTdgx9k",
+  title: "Why Never Throw In The Towel exists",
+  caption: "Why we do what we do",
+} as const;
+
+/**
  * The two feature showcases ("Your Personal Growth. In Your Pocket.").
  * `image` is the only thing to change when the dedicated Win the Morning /
  * Confidence video photographs are supplied: drop them in public/site/ and
