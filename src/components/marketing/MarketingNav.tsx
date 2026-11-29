@@ -29,6 +29,10 @@ const NAV_LINKS = [
  */
 export function MarketingNav({ showSignup, skinColor }: { showSignup: boolean; skinColor?: string | null }) {
   const [open, setOpen] = useState(false);
+  // The B2C Pro sales page only exists on the direct platform (self-pay isn't
+  // offered on a partner subdomain), so it's linked under the same guard as
+  // "Create account".
+  const links = showSignup ? [...NAV_LINKS, { href: "/pro", label: "Go Pro" }] : NAV_LINKS;
 
   return (
     <header className="sticky top-0 z-40 border-b border-rule-hairline bg-background">
@@ -46,7 +50,7 @@ export function MarketingNav({ showSignup, skinColor }: { showSignup: boolean; s
         </Link>
 
         <nav className="hidden items-center gap-8 text-sm lg:flex">
-          {NAV_LINKS.map((link) => (
+          {links.map((link) => (
             <Link
               key={link.href}
               href={link.href}
@@ -97,7 +101,7 @@ export function MarketingNav({ showSignup, skinColor }: { showSignup: boolean; s
 
       {open && (
         <nav id="marketing-mobile-nav" className="border-t border-rule-hairline px-6 py-4 text-sm lg:hidden">
-          {NAV_LINKS.map((link) => (
+          {links.map((link) => (
             <Link
               key={link.href}
               href={link.href}

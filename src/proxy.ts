@@ -35,7 +35,8 @@ import { extractTenantSlug, cookieDomainForHost } from "@/lib/tenant/resolve";
 // /community and everything under it intentionally requires a session, so
 // none of it is listed as a public route here.
 //
-// /documentary, /podcast, and /what-i-do are the public marketing site (see
+// /documentary, /podcast, /what-i-do and /pro (the B2C Pro sales page) are
+// the public marketing site (see
 // src/app/(marketing)/) -- the free "taster" that explicitly must not
 // require signing in, since the actual paid content lives behind /login.
 // /privacy and /terms are the public legal pages (same marketing group,
@@ -56,7 +57,7 @@ import { extractTenantSlug, cookieDomainForHost } from "@/lib/tenant/resolve";
 // SMS or email link, who is NOT a platform user with a session -- it
 // authenticates via the signed ack token itself (see src/lib/actions/support.ts
 // acknowledgeSupportRequest), the same trust model as the old /api ack route.
-export const PUBLIC_PATHS = ["/", "/login", "/signup", "/forgot-password", "/auth/callback", "/auth/confirm", "/documentary", "/podcast", "/what-i-do", "/events", "/privacy", "/terms", "/support/ack"];
+export const PUBLIC_PATHS = ["/", "/login", "/signup", "/forgot-password", "/auth/callback", "/auth/confirm", "/documentary", "/podcast", "/what-i-do", "/pro", "/events", "/privacy", "/terms", "/support/ack"];
 
 export function isPublicPath(pathname: string): boolean {
   return PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));
