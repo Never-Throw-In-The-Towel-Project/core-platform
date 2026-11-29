@@ -22,25 +22,27 @@ export const HERO_VIDEO = {
 } as const;
 
 /**
- * The two feature showcases ("Your Personal Growth. In Your Pocket.").
- * `image` is the only thing to change when the dedicated Win the Morning /
- * Confidence video photographs are supplied: drop them in public/site/ and
- * point these paths at them (portrait, ~4:5 or taller, crops centre).
+ * The two feature showcases ("Your Personal Growth. In Your Pocket."), using
+ * the same two photographs as the platform home page (DefaultHome): the
+ * founder-on-stage hero and the arms-up film still from the workplace band.
+ * Both are landscape and the cards crop to 5:4, so `objectPosition` keeps the
+ * subject in frame (and, on the stage shot, its baked-in "Founder / Anth
+ * Hutton" caption).
  */
 export const SHOWCASES = [
   {
     title: "Win Your Day",
     blurb: "Daily structure, reflection and healthier habits.",
-    image: "/site/hero-boxing.jpg",
-    alt: "Anth Hutton in the boxing ring",
-    objectPosition: "50% 20%",
+    image: "/site/founder-stage.jpg",
+    alt: "Anth Hutton, founder of Never Throw In The Towel, speaking on stage",
+    objectPosition: "50% 45%",
   },
   {
     title: "Train Your Mind",
     blurb: "On-demand mindset, confidence and personal development training.",
-    image: "/site/founder-speaking.jpg",
-    alt: "Anth Hutton delivering a talk",
-    objectPosition: "50% 15%",
+    image: "/site/workplace-keynote.jpg",
+    alt: "Anth Hutton speaking to camera, arms raised",
+    objectPosition: "50% 35%",
   },
 ] as const;
 
