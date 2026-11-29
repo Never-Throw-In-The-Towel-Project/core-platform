@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { fetchAllRows } from "@/lib/supabase/fetchAll";
 import { verifyCronRequest } from "@/lib/auth/cron";
 import { escalateOnResponseTimeout, type DeliveryStatus } from "@/lib/support/alert";
 import type { SupportUrgency } from "@/types/database";
@@ -33,19 +34,38 @@ export async function GET(request: NextRequest) {
   const privateClient = createAdminClient("private");
   const publicClient = createAdminClient();
 
-  const { data: pending, error: pendingError } = await privateClient
-    .from("support_requests")
-    .select("id, company_id, contact_display_name, urgency, contact_method, delivery_status, created_at")
-    .eq("status", "new");
-
-  // Fail loud, not silent: a swallowed error here would skip every overdue
-  // escalation for this run with no signal -- unacceptable for a safety-critical
-  // flow. A 500 surfaces in logs/monitoring and the 15-min cron retries.
-  if (pendingError) {
+  // Paged + ORDERED (finding E6/E7): an un-paged read silently truncates at the
+  // 1000-row cap, and with no stable order the fetched subset is arbitrary -- so on
+  // this safety-critical escalation path a genuinely overdue request could fall
+  // outside it and never escalate. Abandoned 'new' rows (escalated but never
+  // acknowledged) accumulate here forever, so the set does grow unbounded. Ordered
+  // by the PK. fetchAllRows throws on a query error, which we turn into the same
+  // fail-loud 500 as before: a swallowed error here would skip every escalation for
+  // this run with no signal -- unacceptable for a safety-critical flow.
+  type PendingRow = {
+    id: string;
+    company_id: string;
+    contact_display_name: string | null;
+    urgency: SupportUrgency;
+    contact_method: string | null;
+    delivery_status: DeliveryStatus;
+    created_at: string;
+  };
+  let pending: PendingRow[];
+  try {
+    pending = await fetchAllRows<PendingRow>((from, to) =>
+      privateClient
+        .from("support_requests")
+        .select("id, company_id, contact_display_name, urgency, contact_method, delivery_status, created_at")
+        .eq("status", "new")
+        .order("id", { ascending: true })
+        .range(from, to)
+    );
+  } catch {
     return NextResponse.json({ error: "failed to load pending support requests" }, { status: 500 });
   }
 
-  const overdue = (pending ?? []).filter((row) => {
+  const overdue = pending.filter((row) => {
     const deliveryStatus = row.delivery_status as DeliveryStatus;
     if (deliveryStatus?.escalation) return false; // already escalated (any reason) -- don't re-page
     const minutesElapsed = (Date.now() - new Date(row.created_at as string).getTime()) / 60000;
@@ -94,7 +114,7 @@ export async function GET(request: NextRequest) {
 
   return NextResponse.json({
     ok: true,
-    checked: pending?.length ?? 0,
+    checked: pending.length,
     escalated: escalatedCount,
     failed: failedCount,
   });

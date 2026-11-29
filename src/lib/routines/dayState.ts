@@ -1,5 +1,6 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
+import { fetchAllRows } from "@/lib/supabase/fetchAll";
 import { catchUpEligibleWeekdays, getMondayOfWeek, localHour, weekdayNameOrWeekend, type TimeZone } from "./dates";
 import type { Weekday } from "@/types/database";
 
@@ -62,22 +63,35 @@ export async function getActiveDayCount(userId: string): Promise<number> {
   try {
     const supabase = await createClient("private");
 
-    const [{ data: mornings }, { data: nights }] = await Promise.all([
-      supabase
-        .from("morning_entries")
-        .select("entry_date")
-        .eq("user_id", userId)
-        .not("completed_at", "is", null),
-      supabase
-        .from("night_entries")
-        .select("entry_date")
-        .eq("user_id", userId)
-        .not("completed_at", "is", null),
+    // Paged (finding E6/E7): one row per day per user, so after ~2.7 years of
+    // daily use these cross the 1000-row cap and an un-paged read would silently
+    // drop most of the member's history -- undercounting "Days in" and the review
+    // trigger. Ordered by the PK, matching gatherEngagement's paging of the same
+    // tables (lib/gamification/todayStats.ts), so the two counts can't diverge.
+    const [mornings, nights] = await Promise.all([
+      fetchAllRows<{ entry_date: string }>((from, to) =>
+        supabase
+          .from("morning_entries")
+          .select("entry_date")
+          .eq("user_id", userId)
+          .not("completed_at", "is", null)
+          .order("id", { ascending: true })
+          .range(from, to)
+      ),
+      fetchAllRows<{ entry_date: string }>((from, to) =>
+        supabase
+          .from("night_entries")
+          .select("entry_date")
+          .eq("user_id", userId)
+          .not("completed_at", "is", null)
+          .order("id", { ascending: true })
+          .range(from, to)
+      ),
     ]);
 
     const days = new Set<string>();
-    for (const row of mornings ?? []) days.add(row.entry_date as string);
-    for (const row of nights ?? []) days.add(row.entry_date as string);
+    for (const row of mornings) days.add(row.entry_date);
+    for (const row of nights) days.add(row.entry_date);
 
     return days.size;
   } catch {

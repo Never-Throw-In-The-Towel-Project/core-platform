@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
+import { createClient } from "@/lib/supabase/server";
 
 // dayState.ts is server-only and imports the Supabase server client (which
 // pulls in next/headers). resolveHomePhase itself is pure, so stub both out of
@@ -6,7 +7,23 @@ import { describe, it, expect, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 
-const { resolveHomePhase } = await import("./dayState");
+const { resolveHomePhase, getActiveDayCount } = await import("./dayState");
+
+// A chainable builder whose paged read (.range) resolves to the given rows —
+// enough for getActiveDayCount, which pages morning_entries + night_entries.
+function clientReturning(morning: string[], night: string[]) {
+  const page = (dates: string[]) => {
+    const chain = {
+      select: () => chain,
+      eq: () => chain,
+      not: () => chain,
+      order: () => chain,
+      range: () => Promise.resolve({ data: dates.map((entry_date) => ({ entry_date })), error: null }),
+    };
+    return chain;
+  };
+  return { from: (table: string) => page(table === "morning_entries" ? morning : night) };
+}
 
 // resolveHomePhase is pure (now, timeZone) -> phase. These fix the Saturday
 // anchor added for the Weekly Review (Saturday is the day's focus all day,
@@ -38,5 +55,23 @@ describe("resolveHomePhase", () => {
       weekday: "tuesday",
     });
     expect(resolveHomePhase(new Date("2026-11-10T21:00:00Z"), "UTC")).toEqual({ kind: "night" });
+  });
+});
+
+describe("getActiveDayCount", () => {
+  it("counts DISTINCT calendar dates across morning + night entries (paged)", async () => {
+    vi.mocked(createClient).mockResolvedValue(
+      clientReturning(["2026-11-01", "2026-11-02", "2026-11-02"], ["2026-11-02", "2026-11-03"]) as never
+    );
+    // Distinct dates: 11-01, 11-02, 11-03 → 3 (duplicates and the cross-table
+    // overlap on 11-02 are deduped).
+    await expect(getActiveDayCount("u1")).resolves.toBe(3);
+  });
+
+  it("degrades to 0 when the client throws — a safe fallback that never advances a streak", async () => {
+    vi.mocked(createClient).mockImplementation(() => {
+      throw new Error("missing url/key");
+    });
+    await expect(getActiveDayCount("u1")).resolves.toBe(0);
   });
 });
