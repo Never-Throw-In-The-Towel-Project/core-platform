@@ -44,9 +44,9 @@ export function ProLanding() {
   return (
     <main className="flex flex-1 flex-col">
       <Hero />
+      <Pricing />
       <Showcases />
       <BodyAndMind />
-      <Pricing />
       <Faqs />
       <ClosingCta />
     </main>
@@ -105,7 +105,7 @@ function Hero() {
 /* ---- Your Personal Growth. In Your Pocket. (paper) ------------------------ */
 function Showcases() {
   return (
-    <section className="bg-background px-6 py-16 text-foreground sm:py-24">
+    <section className="border-t border-rule-hairline bg-background px-6 py-16 text-foreground sm:py-24">
       <div className="mx-auto max-w-5xl">
         <h2 className="mx-auto max-w-2xl text-center text-3xl font-extrabold tracking-tight sm:text-4xl">
           Your Personal Growth. In Your Pocket.
