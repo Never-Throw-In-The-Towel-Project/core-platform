@@ -1,6 +1,14 @@
 import Image from "next/image";
 import Link from "next/link";
 import {
+  ANNUAL_DISCOUNT_PCT,
+  PRO_ANNUAL_PENCE,
+  PRO_MONTHLY_PENCE,
+  TRIAL_DAYS,
+  formatGbp,
+} from "@/lib/billing/plans";
+import { WORKPLACE_QUOTE_MAILTO } from "@/components/marketing/pricing/data";
+import {
   CONTACT_MAILTO,
   STORY_PARAGRAPHS,
   TESTIMONIALS,
@@ -35,6 +43,7 @@ export function DefaultHome() {
       />
       <PrivacyNote />
       <ForWorkplace />
+      <PricingBand />
       <ProofAndStory />
       <ClosingCta />
     </main>
@@ -158,6 +167,88 @@ function ForWorkplace() {
           >
             Book Anthony / enquire
           </a>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* ---- Pricing at a glance (paper) -- both audiences, links to /pricing ----- */
+function PricingBand() {
+  return (
+    <section id="pricing" className="scroll-mt-20 bg-background px-6 py-16 text-foreground sm:py-20">
+      <div className="mx-auto max-w-5xl">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div className="max-w-2xl">
+            <Eyebrow>Pricing</Eyebrow>
+            <h2 className="mt-4 text-3xl font-extrabold tracking-tight sm:text-4xl">Simple, honest pricing.</h2>
+            <p className="mt-3 text-[15px] leading-relaxed text-muted sm:text-base">
+              For you, or for your whole workplace. Get Support is always free, for everyone.
+            </p>
+          </div>
+          <Link
+            href="/pricing"
+            className="shrink-0 text-sm font-extrabold uppercase tracking-wide text-brand-accent-deep underline-offset-4 hover:underline"
+          >
+            See full pricing →
+          </Link>
+        </div>
+
+        <div className="mt-10 grid grid-cols-1 gap-6 md:grid-cols-2">
+          {/* B2C -- prices from lib/billing/plans.ts, the same constants Checkout uses. */}
+          <div className="flex flex-col border border-rule-border p-7 sm:p-8">
+            <p className="text-xs font-extrabold uppercase tracking-[0.2em] text-brand-accent-deep">For you</p>
+            <p className="mt-2 text-xl font-extrabold tracking-tight">NTITT Pro</p>
+            <p className="mt-5 flex items-baseline gap-1.5">
+              <span className="text-5xl font-extrabold tracking-tight">{formatGbp(PRO_MONTHLY_PENCE)}</span>
+              <span className="text-sm font-semibold text-muted">/ month</span>
+            </p>
+            <p className="mt-2 flex-1 text-sm leading-relaxed text-muted">
+              Or {formatGbp(PRO_ANNUAL_PENCE)} a year — save {ANNUAL_DISCOUNT_PCT}%. Every feature, with a{" "}
+              {TRIAL_DAYS}-day free trial and no card needed.
+            </p>
+            <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-5">
+              <Link
+                href="/signup"
+                className="inline-flex min-h-[52px] items-center justify-center bg-brand-accent px-6 py-3 text-sm font-extrabold uppercase tracking-wide text-brand-accent-foreground transition-colors hover:bg-brand-accent-deep"
+              >
+                Start my free trial
+              </Link>
+              <Link
+                href="/pricing#individuals"
+                className="text-sm font-extrabold uppercase tracking-wide text-foreground underline-offset-4 hover:underline"
+              >
+                Compare plans →
+              </Link>
+            </div>
+          </div>
+
+          {/* B2B -- no published rate: a per-employee licence agreed per company. */}
+          <div className="flex flex-col border-2 border-foreground bg-brand-background p-7 text-brand-foreground sm:p-8">
+            <p className="text-xs font-extrabold uppercase tracking-[0.2em] text-brand-accent-light-2">
+              For your workplace
+            </p>
+            <p className="mt-2 text-xl font-extrabold tracking-tight">Workplace licence</p>
+            <p className="mt-5 text-5xl font-extrabold tracking-tight">Per employee</p>
+            <p className="mt-2 flex-1 text-sm leading-relaxed text-muted-on-ink-2">
+              Quoted for the size of your team, billed monthly or annually by invoice or card. Your people get full
+              access, free.
+            </p>
+            <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-5">
+              <a
+                href={WORKPLACE_QUOTE_MAILTO}
+                className="inline-flex min-h-[52px] items-center justify-center bg-brand-foreground px-6 py-3 text-sm font-extrabold uppercase tracking-wide text-brand-background transition-colors hover:bg-brand-accent hover:text-brand-accent-foreground"
+              >
+                Get a quote
+              </a>
+              <Link
+                href="/pricing#workplaces"
+                className="text-sm font-extrabold uppercase tracking-wide text-brand-accent-light underline-offset-4 hover:underline"
+              >
+                How it works →
+              </Link>
+            </div>
+          </div>
         </div>
       </div>
     </section>

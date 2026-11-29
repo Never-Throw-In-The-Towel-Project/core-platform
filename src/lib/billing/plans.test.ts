@@ -5,6 +5,8 @@ import {
   ANNUAL_DISCOUNT_PCT,
   TRIAL_DAYS,
   annualSavingPence,
+  annualPerMonthPence,
+  formatGbp,
   proPriceId,
 } from "./plans";
 
@@ -20,6 +22,16 @@ describe("billing plans config", () => {
   it("reports the annual saving vs paying monthly for a year", () => {
     expect(annualSavingPence()).toBe(PRO_MONTHLY_PENCE * 12 - PRO_ANNUAL_PENCE);
     expect(annualSavingPence()).toBe(3240); // £32.40
+  });
+
+  it("expresses the annual plan per month, to the penny", () => {
+    expect(annualPerMonthPence()).toBe(2430); // £24.30
+  });
+
+  it("formats pence as GBP with two decimal places", () => {
+    expect(formatGbp(2700)).toBe("£27.00");
+    expect(formatGbp(29160)).toBe("£291.60");
+    expect(formatGbp(5)).toBe("£0.05");
   });
 
   it("runs a 7-day trial", () => {

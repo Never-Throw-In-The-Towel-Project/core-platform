@@ -20,10 +20,12 @@ describe("isPublicPath", () => {
     expect(isPublicPath("/terms")).toBe(true);
   });
 
-  it("treats the Pro sales landing page as reachable while logged out", () => {
-    // It's the B2C acquisition page -- gating it behind /login defeats it.
+  it("treats the Pro sales and pricing pages as reachable while logged out", () => {
+    // They are the acquisition pages -- gating them behind /login defeats them.
     expect(isPublicPath("/pro")).toBe(true);
     expect(isPublicPath("/pro-not-a-real-path")).toBe(false);
+    expect(isPublicPath("/pricing")).toBe(true);
+    expect(isPublicPath("/pricing-not-a-real-path")).toBe(false);
   });
 
   it("treats the auth-landing routes as reachable while logged out", () => {

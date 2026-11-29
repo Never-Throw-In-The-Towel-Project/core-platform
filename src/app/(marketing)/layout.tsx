@@ -39,6 +39,19 @@ export default async function MarketingLayout({ children }: { children: React.Re
           PreAuthSupport). */}
       <footer className="border-t border-rule-hairline px-6 py-8">
         <PreAuthSupport />
+        {/* Self-pay pages, direct platform only (same guard as the nav's
+            Pricing link and "Create account"): /pro is the B2C sales page,
+            linked here rather than in the header, where Pricing took its slot. */}
+        {!company && (
+          <nav className="mt-6 flex justify-center gap-5 text-xs font-extrabold uppercase tracking-wide" aria-label="Plans">
+            <a href="/pro" className="inline-flex min-h-[40px] items-center text-brand-accent-deep hover:underline hover:underline-offset-4">
+              Go Pro
+            </a>
+            <a href="/pricing" className="inline-flex min-h-[40px] items-center text-muted hover:text-foreground">
+              Pricing
+            </a>
+          </nav>
+        )}
         <nav className="mt-6 flex justify-center gap-5 text-xs font-semibold text-muted" aria-label="Legal">
           <a href="/privacy" className="inline-flex min-h-[40px] items-center hover:text-foreground">Privacy Policy</a>
           <a href="/terms" className="inline-flex min-h-[40px] items-center hover:text-foreground">Terms of Service</a>

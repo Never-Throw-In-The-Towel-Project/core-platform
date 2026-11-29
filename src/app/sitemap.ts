@@ -6,6 +6,7 @@ const SITE_ORIGIN = `https://${process.env.NEXT_PUBLIC_APP_ROOT_DOMAIN || "never
 
 const MARKETING_PATHS = [
   "",
+  "/pricing",
   "/pro",
   "/what-i-do",
   "/what-i-do/coaching",

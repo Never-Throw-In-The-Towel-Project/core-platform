@@ -29,10 +29,12 @@ const NAV_LINKS = [
  */
 export function MarketingNav({ showSignup, skinColor }: { showSignup: boolean; skinColor?: string | null }) {
   const [open, setOpen] = useState(false);
-  // The B2C Pro sales page only exists on the direct platform (self-pay isn't
-  // offered on a partner subdomain), so it's linked under the same guard as
-  // "Create account".
-  const links = showSignup ? [...NAV_LINKS, { href: "/pro", label: "Go Pro" }] : NAV_LINKS;
+  // Pricing (B2C Pro + the B2B workplace licence) only exists on the direct
+  // platform (self-pay isn't offered on a partner subdomain, whose members are
+  // licensed by their employer), so it's linked under the same guard as
+  // "Create account". The /pro sales page is linked from the footer and from
+  // /pricing itself.
+  const links = showSignup ? [...NAV_LINKS, { href: "/pricing", label: "Pricing" }] : NAV_LINKS;
 
   return (
     <header className="sticky top-0 z-40 border-b border-rule-hairline bg-background">
