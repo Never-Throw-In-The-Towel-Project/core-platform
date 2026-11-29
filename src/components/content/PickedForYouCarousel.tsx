@@ -9,9 +9,10 @@ import type { ContentItem, VideoCategory } from "@/types/database";
  * "Four minutes that change the afternoon" row). One curated bank of videos,
  * shown in three member-switchable layouts via the CAROUSEL control:
  *
- *   • STACK  — a centre-focused coverflow; a symmetric window of cards around
- *              the focus, the middle one enlarged + red-bordered with an info
- *              block, ‹ › arrows step the focus.
+ *   • STACK  — a LEFT-anchored filmstrip; the focused card hangs at the left,
+ *              enlarged + red-bordered with an info block, and the upcoming
+ *              cards trail off to the right, dimming with distance; a ‹ › pager
+ *              (kept to the right, clear of the lead card) steps the focus.
  *   • ANCHOR — a large red-bordered lead card + a scrolling strip of the rest
  *              (the same shape as the Library's editorial shelves).
  *   • STRIP  — a plain horizontal scroll of equal cards.
@@ -50,8 +51,8 @@ function eyebrowFor(item: ContentItem): string {
 
 export function PickedForYouCarousel({ items }: { items: ContentItem[] }) {
   const [mode, setMode] = useState<Mode>("stack");
-  // Start focused on the middle card, like the mockup.
-  const [focus, setFocus] = useState(() => Math.floor(items.length / 2));
+  // Start on the first card: left-anchored, the lead pick hangs at the left edge.
+  const [focus, setFocus] = useState(0);
 
   if (items.length === 0) return null;
 
@@ -108,10 +109,11 @@ export function PickedForYouCarousel({ items }: { items: ContentItem[] }) {
 
 /* --------------------------------------------------------------------------- */
 
-// A symmetric window of card positions around the focus. Rendering all five
-// slots (with invisible spacers past the ends) keeps the focused card dead
-// centre at every position, including the first and last — no scroll maths.
-const WINDOW = [-2, -1, 0, 1, 2];
+// A forward window of card positions from the focus: the focused card leads at
+// the LEFT, then the upcoming cards trail to the right. Invisible spacers stand
+// in past the end so the row stays left-anchored near the last card — no scroll
+// maths, no reflow.
+const WINDOW = [0, 1, 2, 3];
 
 function StackCarousel({
   items,
@@ -125,19 +127,21 @@ function StackCarousel({
   const safeFocus = Math.min(Math.max(focus, 0), items.length - 1);
 
   return (
-    <div className="relative overflow-hidden px-12">
-      <div className="flex items-start justify-center gap-4">
+    <div className="relative overflow-hidden pr-24">
+      {/* Left-anchored: the focused card hangs at the container's left edge
+          (aligned with the heading), upcoming cards trail to the right. */}
+      <div className="flex items-start justify-start gap-4">
         {WINDOW.map((offset) => {
           const idx = safeFocus + offset;
-          const abs = Math.abs(offset);
-          // Narrower on phones so the focused card clears the ‹ › gutters (the
-          // arrows sit beside it, not over it) and a peek sliver still shows;
-          // the sm: widths restore the roomy desktop coverflow unchanged.
-          const width = offset === 0 ? "w-52 sm:w-80" : abs === 1 ? "w-40 sm:w-56" : "w-40";
-          // The far peek cards are hidden on narrow screens (focus ±1 there).
-          const hideOnMobile = abs === 2 ? "hidden sm:block" : "";
+          // Narrower on phones so the lead card hangs cleanly and a trailing
+          // sliver still peeks; the sm: widths restore the roomy desktop row.
+          const width = offset === 0 ? "w-52 sm:w-80" : offset === 1 ? "w-40 sm:w-56" : "w-40 sm:w-52";
+          // Only the lead + first trailing card show on phones; the rest peek on sm+.
+          const hideOnMobile = offset >= 2 ? "hidden sm:block" : "";
 
-          if (idx < 0 || idx >= items.length) {
+          // Only the end can run past the list now (the window is forward-only),
+          // so a spacer there keeps the row left-anchored without reflow.
+          if (idx >= items.length) {
             return <div key={offset} className={`${hideOnMobile} ${width} shrink-0`} aria-hidden />;
           }
           const item = items[idx];
@@ -150,8 +154,9 @@ function StackCarousel({
             );
           }
 
-          const dim = abs === 1 ? "opacity-70" : "opacity-40";
-          const height = abs === 1 ? "h-[19rem]" : "h-[17rem]";
+          // Trailing cards dim progressively with distance from the lead.
+          const dim = offset === 1 ? "opacity-70" : offset === 2 ? "opacity-50" : "opacity-40";
+          const height = offset === 1 ? "h-[19rem]" : offset === 2 ? "h-[18rem]" : "h-[17rem]";
           return (
             <div key={offset} className={`${hideOnMobile} ${width} shrink-0 ${dim} transition-opacity hover:opacity-100`}>
               <button
@@ -167,30 +172,31 @@ function StackCarousel({
         })}
       </div>
 
+      {/* The ‹ › pager lives in the right gutter, clear of the lead card. */}
       {items.length > 1 && (
-        <>
-          <StackArrow side="left" disabled={safeFocus === 0} onClick={() => setFocus(Math.max(0, safeFocus - 1))} />
+        <div className="absolute right-0 top-36 flex items-center gap-1.5">
+          <StackArrow dir="prev" disabled={safeFocus === 0} onClick={() => setFocus(Math.max(0, safeFocus - 1))} />
           <StackArrow
-            side="right"
+            dir="next"
             disabled={safeFocus === items.length - 1}
             onClick={() => setFocus(Math.min(items.length - 1, safeFocus + 1))}
           />
-        </>
+        </div>
       )}
     </div>
   );
 }
 
-function StackArrow({ side, disabled, onClick }: { side: "left" | "right"; disabled: boolean; onClick: () => void }) {
+function StackArrow({ dir, disabled, onClick }: { dir: "prev" | "next"; disabled: boolean; onClick: () => void }) {
   return (
     <button
       type="button"
       onClick={onClick}
       disabled={disabled}
-      aria-label={side === "left" ? "Previous" : "Next"}
-      className={`absolute top-36 ${side === "left" ? "left-0" : "right-0"} z-10 flex h-11 w-11 items-center justify-center border-2 border-brand-accent bg-background text-lg font-extrabold text-brand-accent-light transition-colors hover:bg-brand-accent hover:text-brand-accent-foreground disabled:opacity-30 disabled:hover:bg-background disabled:hover:text-brand-accent-light`}
+      aria-label={dir === "prev" ? "Previous" : "Next"}
+      className="flex h-11 w-11 items-center justify-center border-2 border-brand-accent bg-background text-lg font-extrabold text-brand-accent-light transition-colors hover:bg-brand-accent hover:text-brand-accent-foreground disabled:opacity-30 disabled:hover:bg-background disabled:hover:text-brand-accent-light"
     >
-      {side === "left" ? "‹" : "›"}
+      {dir === "prev" ? "‹" : "›"}
     </button>
   );
 }
