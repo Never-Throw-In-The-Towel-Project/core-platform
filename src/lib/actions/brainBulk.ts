@@ -48,9 +48,12 @@ export async function bulkSetPublishedAction(input: { ids: string[]; published: 
 
   try {
     const supabase = await createClient();
+    // Clear vimeo_retired_at either way: a bulk operator publish/unpublish is a
+    // publish-state decision of their own, never a sync retirement, so the Vimeo
+    // sync must not auto-republish these rows.
     const patch = input.published
-      ? { is_published: true }
-      : { is_published: false, scheduled_for: null };
+      ? { is_published: true, vimeo_retired_at: null }
+      : { is_published: false, scheduled_for: null, vimeo_retired_at: null };
     const { data, error } = await supabase
       .from("content_items")
       .update(patch)

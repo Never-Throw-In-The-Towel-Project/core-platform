@@ -16,8 +16,9 @@ import { refreshVimeoMetadata } from "@/lib/vimeo/metadataRefresh";
  *
  *  - OUT (reconcileVimeoLibrary): unpublishes any live video that's been deleted
  *    or hidden on Vimeo, so a removed video stops showing a broken "this video
- *    does not exist" player. Unpublish, not delete — the row/tags/progress are
- *    kept; conservative + fail-safe (a failed or empty account scan retires
+ *    does not exist" player — and auto-republishes one it previously retired if
+ *    the video comes back. Unpublish, not delete — the row/tags/progress are
+ *    kept; conservative + fail-safe (a failed or empty account scan changes
  *    nothing). See lib/vimeo/reconcile.ts.
  *
  *  - REFRESH (refreshVimeoMetadata): keeps a still-present video's thumbnail,
@@ -69,17 +70,22 @@ export async function GET(request: NextRequest) {
   // own fail-safes mean a failed or empty account scan unpublishes nothing.
   const reconciled = await reconcileVimeoLibrary(supabase);
   let retired = 0;
+  let republished = 0;
   if (reconciled.status === "error") {
     console.error("[cron:sync-vimeo-library] reconcile failed", reconciled.message);
   } else if (reconciled.status === "skipped") {
     console.warn(`[cron:sync-vimeo-library] reconcile skipped (${reconciled.reason})`);
   } else if (reconciled.status === "success") {
     retired = reconciled.retired;
+    republished = reconciled.republished;
     if (retired > 0) {
       console.log(
         `[cron:sync-vimeo-library] retired ${retired} unavailable video(s)` +
           (reconciled.more ? " (more to check — next tick continues)" : "")
       );
+    }
+    if (republished > 0) {
+      console.log(`[cron:sync-vimeo-library] auto-republished ${republished} returned video(s)`);
     }
   }
 
@@ -103,5 +109,5 @@ export async function GET(request: NextRequest) {
     }
   }
 
-  return NextResponse.json({ ok: true, imported: result.imported, more: result.more, retired, updated });
+  return NextResponse.json({ ok: true, imported: result.imported, more: result.more, retired, republished, updated });
 }

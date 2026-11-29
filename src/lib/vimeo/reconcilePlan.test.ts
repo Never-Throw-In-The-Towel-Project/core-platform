@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { vimeoLivenessVerdict, vimeoRetireCandidates } from "./reconcilePlan";
+import { vimeoLivenessVerdict, vimeoRepublishCandidates, vimeoRetireCandidates } from "./reconcilePlan";
 import type { VimeoResult } from "./client";
 import type { VimeoVideoRef } from "./parse";
 
@@ -86,5 +86,43 @@ describe("vimeoRetireCandidates", () => {
     // Type-level: c.vimeo_id is `string`, not `string | null`.
     const id: string = c.vimeo_id;
     expect(id).toBe("7");
+  });
+});
+
+describe("vimeoRepublishCandidates", () => {
+  const retired = [
+    { id: "a", vimeo_id: "1" },
+    { id: "b", vimeo_id: "2" },
+    { id: "c", vimeo_id: "3" },
+  ];
+
+  it("flags only sync-retired videos that are present+playable again", () => {
+    // 1 and 3 are back on Vimeo; 2 is still gone.
+    const present = new Set(["1", "3"]);
+    expect(vimeoRepublishCandidates(retired, present).map((r) => r.id)).toEqual(["a", "c"]);
+  });
+
+  it("returns nothing when none of the retired videos are back", () => {
+    expect(vimeoRepublishCandidates(retired, new Set())).toEqual([]);
+  });
+
+  it("returns nothing for an empty retired set (no sync-retired rows)", () => {
+    expect(vimeoRepublishCandidates([], new Set(["1", "2", "3"]))).toEqual([]);
+  });
+
+  it("never treats a null vimeo_id as a candidate", () => {
+    const withNull = [{ id: "x", vimeo_id: null }, { id: "y", vimeo_id: "9" }];
+    expect(vimeoRepublishCandidates(withNull, new Set(["9"])).map((r) => r.id)).toEqual(["y"]);
+  });
+
+  it("is the exact complement of vimeoRetireCandidates over the same set", () => {
+    // A video is either present (→ republish-eligible) or absent (→ retire-eligible),
+    // never both, for the same present set.
+    const present = new Set(["1", "3"]);
+    const republish = vimeoRepublishCandidates(retired, present).map((r) => r.id);
+    const retire = vimeoRetireCandidates(retired, present).map((r) => r.id);
+    expect(republish).toEqual(["a", "c"]);
+    expect(retire).toEqual(["b"]);
+    expect(republish.filter((id) => retire.includes(id))).toEqual([]); // disjoint
   });
 });

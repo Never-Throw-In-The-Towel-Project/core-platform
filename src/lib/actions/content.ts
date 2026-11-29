@@ -320,6 +320,9 @@ export async function updateContentItem(
         tags,
         workout_setting: data.workoutSetting ?? null,
         is_published: data.publish === "true",
+        // An operator edit is a publish-state decision of their own: clear the
+        // sync's retire stamp so this row is theirs, never auto-republished.
+        vimeo_retired_at: null,
       })
       .eq("id", id);
     if (error) {
@@ -517,7 +520,13 @@ export async function setContentItemPublished(
       .from("content_items")
       // Unpublishing also clears any pending schedule, so the
       // publish-scheduled-content cron can't re-publish a deliberately pulled item.
-      .update(publish ? { is_published: true } : { is_published: false, scheduled_for: null })
+      // Either way clear vimeo_retired_at: an operator publish-state decision is
+      // never a sync retirement, so the Vimeo sync must not auto-republish it.
+      .update(
+        publish
+          ? { is_published: true, vimeo_retired_at: null }
+          : { is_published: false, scheduled_for: null, vimeo_retired_at: null }
+      )
       .eq("id", parsed.data.id);
     if (error) {
       return { status: "error", message: "Couldn’t update that item. Please try again." };
@@ -562,7 +571,8 @@ export async function bulkPublishContentItems(
     // returned rows are exactly the drafts that flipped -- an accurate count.
     const { data, error } = await supabase
       .from("content_items")
-      .update({ is_published: true })
+      // Operator publish → clear any sync retire stamp (see setContentItemPublished).
+      .update({ is_published: true, vimeo_retired_at: null })
       .in("id", parsed.data.ids)
       .eq("is_published", false)
       .select("id");

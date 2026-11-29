@@ -57,3 +57,24 @@ export function vimeoRetireCandidates<T extends { vimeo_id: string | null }>(
       typeof row.vimeo_id === "string" && !presentPlayable.has(row.vimeo_id)
   );
 }
+
+/**
+ * Which sync-retired videos should be AUTO-REPUBLISHED: those whose vimeo_id is
+ * back in the present-and-playable set. The symmetric opposite of
+ * vimeoRetireCandidates — a set INTERSECTION rather than difference.
+ *
+ * The caller passes only rows the sync itself retired (is_published = false AND
+ * vimeo_retired_at IS NOT NULL), so an operator's draft or hand-pulled video is
+ * never a candidate — it isn't in that set to begin with. Membership in
+ * presentPlayable already means present + playable + embeddable (from the account
+ * scan), so a match is proof the video is watchable again — no extra fetch needed.
+ */
+export function vimeoRepublishCandidates<T extends { vimeo_id: string | null }>(
+  retiredVideos: readonly T[],
+  presentPlayable: ReadonlySet<string>
+): (T & { vimeo_id: string })[] {
+  return retiredVideos.filter(
+    (row): row is T & { vimeo_id: string } =>
+      typeof row.vimeo_id === "string" && presentPlayable.has(row.vimeo_id)
+  );
+}
