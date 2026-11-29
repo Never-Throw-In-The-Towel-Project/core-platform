@@ -20,6 +20,12 @@ describe("isPublicPath", () => {
     expect(isPublicPath("/terms")).toBe(true);
   });
 
+  it("treats the Pro sales landing page as reachable while logged out", () => {
+    // It's the B2C acquisition page -- gating it behind /login defeats it.
+    expect(isPublicPath("/pro")).toBe(true);
+    expect(isPublicPath("/pro-not-a-real-path")).toBe(false);
+  });
+
   it("treats the auth-landing routes as reachable while logged out", () => {
     // Regression guard (see #164): the user clicking an emailed sign-in /
     // confirmation / recovery link is LOGGED OUT, so both auth landings must be
