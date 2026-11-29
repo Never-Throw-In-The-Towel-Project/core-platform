@@ -28,7 +28,10 @@ export default async function EventsPage() {
   let events: EventCard[] = [];
   try {
     const supabase = await createClient();
-    events = member ? await listUpcomingEventsForMember(supabase) : await listPublicUpcomingEvents(supabase);
+    events =
+      member && profile
+        ? await listUpcomingEventsForMember(supabase, profile.id)
+        : await listPublicUpcomingEvents(supabase);
   } catch {
     events = [];
   }

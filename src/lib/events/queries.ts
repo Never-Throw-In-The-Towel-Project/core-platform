@@ -62,12 +62,14 @@ export async function getPublicEventBySlug(anon: AnyClient, slug: string): Promi
 
 /**
  * Upcoming published events visible to this member (global + their own company,
- * via RLS), each decorated with the member's own booking status. A member's
- * bookings are readable only by them ("members read own bookings"), so the
- * bookings read returns just their rows; a cancelled booking decorates as null
- * (i.e. "not booked").
+ * via RLS), each decorated with the member's OWN booking status. The booking read
+ * is explicitly scoped to `userId` (`.eq("user_id", …)`), NOT left to RLS: an
+ * hr_admin reads every booking for their company's events and an ntitt_admin reads
+ * ALL bookings, so an RLS-only read would decorate a card with a colleague's (or
+ * any) booking status instead of the viewer's own. A cancelled booking decorates
+ * as null ("not booked"). Mirrors getEventBySlugForMember below.
  */
-export async function listUpcomingEventsForMember(supabase: AnyClient): Promise<EventWithBooking[]> {
+export async function listUpcomingEventsForMember(supabase: AnyClient, userId: string): Promise<EventWithBooking[]> {
   const { data: events } = await supabase
     .from("events")
     .select("*")
@@ -81,6 +83,7 @@ export async function listUpcomingEventsForMember(supabase: AnyClient): Promise<
   const { data: bookings } = await supabase
     .from("event_bookings")
     .select("event_id, status")
+    .eq("user_id", userId)
     .in("event_id", rows.map((e) => e.id))
     .neq("status", "cancelled");
 

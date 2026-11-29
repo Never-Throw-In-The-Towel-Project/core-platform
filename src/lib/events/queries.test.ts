@@ -22,7 +22,7 @@ function makeBuilder(rows: unknown[]) {
 let bookingsData: unknown[];
 const client = { from: () => makeBuilder(bookingsData) };
 
-const { listBookingsForEvent } = await import("./queries");
+const { listBookingsForEvent, listUpcomingEventsForMember } = await import("./queries");
 
 describe("listBookingsForEvent (E6/E7 M7 -- the roster must page past the 1000-row cap)", () => {
   it("returns every booking across >1000 rows, not a capped 1000", async () => {
@@ -44,5 +44,44 @@ describe("listBookingsForEvent (E6/E7 M7 -- the roster must page past the 1000-r
 
     expect(res).toHaveLength(1500);
     expect(res[res.length - 1].guest_name).toBe("Guest 1499");
+  });
+});
+
+describe("listUpcomingEventsForMember (decorates with the VIEWER's own booking status)", () => {
+  it("scopes the booking read to the given userId, not RLS, so an admin never sees a colleague's status", async () => {
+    const eqCalls: Array<[string, unknown]> = [];
+    const eventRows = [{ id: "e1" }, { id: "e2" }];
+    const bookingRows = [{ event_id: "e1", status: "confirmed" }];
+    const builder = (table: string) => {
+      const b: Record<string, unknown> = {};
+      Object.assign(b, {
+        select: () => b,
+        eq: (col: string, val: unknown) => {
+          eqCalls.push([col, val]);
+          return b;
+        },
+        in: () => b,
+        is: () => b,
+        gte: () => b,
+        neq: () => b,
+        order: () => b,
+        then: (onF: (v: unknown) => unknown, onR?: (e: unknown) => unknown) =>
+          Promise.resolve({ data: table === "events" ? eventRows : bookingRows, error: null }).then(onF, onR),
+      });
+      return b;
+    };
+    const client = { from: (table: string) => builder(table) };
+
+    const res = await listUpcomingEventsForMember(
+      client as unknown as Parameters<typeof listUpcomingEventsForMember>[0],
+      "user-123"
+    );
+
+    // The booking read MUST be filtered by the viewer's own user_id (the bug: it
+    // relied on RLS, which returns colleagues'/all bookings to hr_admin/ntitt_admin).
+    expect(eqCalls).toContainEqual(["user_id", "user-123"]);
+    // e1 is booked by this user; e2 is not.
+    expect(res.find((e) => e.id === "e1")?.my_booking_status).toBe("confirmed");
+    expect(res.find((e) => e.id === "e2")?.my_booking_status).toBeNull();
   });
 });
