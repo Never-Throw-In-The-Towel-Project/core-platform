@@ -390,20 +390,31 @@ export default async function ContentLibraryPage({
             <ResumeShelf items={resumeItems} />
 
             {/* Browse-by-category carousels — one shelf per populated category
-                (Mental Fitness / Physical Fitness / Nutrition / Tools & Tips), the
-                Library's primary "find your lane" browse. Each "See all N" opens
-                that category's filtered grid; an empty category is dropped upstream
-                so no shelf renders empty. */}
-            {categoryShelves.map((shelf) => (
-              <Shelf
-                key={shelf.category}
-                eyebrow="Category"
-                title={CATEGORY_LABEL[shelf.category]}
-                seeAllHref={contentHref({ category: shelf.category })}
-                seeAllLabel={`See all ${shelf.total}`}
-                items={shelf.items}
-              />
-            ))}
+                (Mental Fitness / Physical Fitness / Nutrition / Tools & Tips),
+                under a shared "Browse by category" header (so the per-shelf
+                eyebrow is dropped). Each "See all N" opens that category's
+                filtered grid; empty categories are dropped upstream and the whole
+                section hides when none has content. */}
+            {categoryShelves.length > 0 && (
+              <section className="space-y-10">
+                <div>
+                  <p className="text-[11px] font-extrabold uppercase tracking-[0.18em] text-brand-accent-light-2">
+                    Browse by category
+                  </p>
+                  <h2 className="mt-1 text-2xl font-extrabold tracking-tight">Find your lane.</h2>
+                  <div className="mt-3 border-t border-brand-accent" />
+                </div>
+                {categoryShelves.map((shelf) => (
+                  <Shelf
+                    key={shelf.category}
+                    title={CATEGORY_LABEL[shelf.category]}
+                    seeAllHref={contentHref({ category: shelf.category })}
+                    seeAllLabel={`See all ${shelf.total}`}
+                    items={shelf.items}
+                  />
+                ))}
+              </section>
+            )}
 
             {series.map((s) => (
               <Shelf

@@ -17,7 +17,9 @@ export function Shelf({
   seeAllLabel,
   items,
 }: {
-  eyebrow: string;
+  /** Optional kicker above the title. Omitted, e.g., when the shelf already sits
+   *  under a group header that supplies the context. */
+  eyebrow?: string;
   title: string;
   description?: string | null;
   seeAllHref?: string;
@@ -31,9 +33,11 @@ export function Shelf({
     <section>
       <div className="flex items-end justify-between gap-4">
         <div className="min-w-0">
-          <p className="text-[11px] font-extrabold uppercase tracking-[0.18em] text-brand-accent-light-2">
-            {eyebrow}
-          </p>
+          {eyebrow && (
+            <p className="text-[11px] font-extrabold uppercase tracking-[0.18em] text-brand-accent-light-2">
+              {eyebrow}
+            </p>
+          )}
           <h2 className="mt-1 text-2xl font-extrabold tracking-tight">
             {title}
             {description && (
