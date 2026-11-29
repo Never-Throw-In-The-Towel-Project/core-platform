@@ -4,4 +4,4 @@
 // can require re-consent from anyone who only ever agreed to an older version.
 // Date-based on purpose: the current pages are draft copy awaiting solicitor
 // review, and a date reads clearly in an audit without implying semver meaning.
-export const CURRENT_TERMS_VERSION = "2026-08-31";
+export const CURRENT_TERMS_VERSION = "2026-11-29";

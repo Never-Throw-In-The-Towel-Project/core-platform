@@ -2,6 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { fetchAllRows } from "@/lib/supabase/fetchAll";
+import { formatPhoneForDisplay } from "@/lib/phone/normalize";
 import type {
   EventRow,
   EventBooking,
@@ -145,13 +146,22 @@ export async function listCompanyEvents(supabase: AnyClient, companyId: string):
  * The attendee + waitlist roster for one event, oldest booking first. ntitt_admin
  * reads all bookings ("ntitt admins read all bookings"). Guest bookings carry
  * their own name; member names are resolved via the service-role client (profiles
- * is own-row-read only under RLS), selecting ONLY id + display_name -- the same
- * narrowly-scoped, server-side pattern lib/community/queries.ts uses to render
- * post authors. Call only after requireNtittAdmin().
+ * is own-row-read only under RLS), selecting ONLY the columns the audience may
+ * see -- the same narrowly-scoped, server-side pattern lib/community/queries.ts
+ * uses to render post authors.
+ *
+ * `includeContact` is for the NTITT Admin HQ roster ONLY (call after
+ * requireNtittAdmin()): members show their real name (full_name -- "admins
+ * always see your real name"), and every row carries its contact number
+ * (profiles.phone for a member, guest_phone for a guest) so the team can reach
+ * attendees, including over WhatsApp. Without it (the HR Workspace roster), the
+ * member's display_name is shown as before and NO phone is read or returned --
+ * guest_phone is blanked too -- because employers never see staff numbers.
  */
 export async function listBookingsForEvent(
   supabase: AnyClient,
-  eventId: string
+  eventId: string,
+  { includeContact = false }: { includeContact?: boolean } = {}
 ): Promise<EventBookingWithIdentity[]> {
   // Paged (finding E6/E7): a large event's roster can exceed the 1000-row cap,
   // which would silently drop attendees from the admin roster view. `created_at`
@@ -172,18 +182,49 @@ export async function listBookingsForEvent(
     new Set(bookings.filter((b) => b.user_id).map((b) => b.user_id as string))
   );
   const nameById = new Map<string, string>();
+  const phoneById = new Map<string, string>();
   if (memberIds.length > 0) {
     const admin = createAdminClient();
-    const profs = await fetchAllRows<{ id: string; display_name: string }>((from, to) =>
-      admin.from("profiles").select("id, display_name").in("id", memberIds).order("id", { ascending: true }).range(from, to)
-    );
-    for (const row of profs) {
-      nameById.set(row.id, row.display_name);
+    if (includeContact) {
+      const profs = await fetchAllRows<{
+        id: string;
+        display_name: string;
+        full_name: string | null;
+        phone: string | null;
+      }>((from, to) =>
+        admin
+          .from("profiles")
+          .select("id, display_name, full_name, phone")
+          .in("id", memberIds)
+          .order("id", { ascending: true })
+          .range(from, to)
+      );
+      for (const row of profs) {
+        nameById.set(row.id, row.full_name?.trim() || row.display_name);
+        if (row.phone) phoneById.set(row.id, row.phone);
+      }
+    } else {
+      const profs = await fetchAllRows<{ id: string; display_name: string }>((from, to) =>
+        admin.from("profiles").select("id, display_name").in("id", memberIds).order("id", { ascending: true }).range(from, to)
+      );
+      for (const row of profs) {
+        nameById.set(row.id, row.display_name);
+      }
     }
   }
 
-  return bookings.map((b) => ({
-    ...b,
-    member: b.user_id ? { display_name: nameById.get(b.user_id) ?? "Member" } : null,
-  }));
+  return bookings.map((b) => {
+    const contactPhone = includeContact
+      ? b.user_id
+        ? phoneById.get(b.user_id) ?? null
+        : b.guest_phone ?? null
+      : null;
+    return {
+      ...b,
+      guest_phone: includeContact ? b.guest_phone ?? null : null,
+      member: b.user_id ? { display_name: nameById.get(b.user_id) ?? "Member" } : null,
+      contact_phone: contactPhone,
+      contact_phone_display: contactPhone ? formatPhoneForDisplay(contactPhone) : null,
+    };
+  });
 }

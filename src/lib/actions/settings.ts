@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { verifySession } from "@/lib/auth/dal";
 import { generateAnonHandle } from "@/lib/identity/preference";
+import { normalizePhone } from "@/lib/phone/normalize";
 import { type RoutineActionState } from "./routineState";
 import { TimeSchema, DisplayNameSchema } from "./schemas";
 
@@ -246,5 +247,44 @@ export async function updateIdentity(
   revalidatePath("/settings");
   revalidatePath("/community", "layout");
   revalidatePath("/home", "layout");
+  return { status: "success" };
+}
+
+/**
+ * The member's contact number. Gathered at signup and MANDATORY to book an
+ * event (book_event() refuses a member without one) -- NTITT contacts attendees,
+ * sometimes on WhatsApp, with event details and kit requirements. This is how
+ * it's changed afterwards, and how a member who predates signup collecting it
+ * (or was invited by their company) adds it. Also called by the event page's
+ * inline "add your number to book" prompt via savePhoneAndBook (events.ts).
+ *
+ * Normalised to E.164 by normalizePhone; the DB CHECK (20261129150000) is the
+ * backstop. Required -- there's no "clear my number": without one you can't
+ * book, so the form only ever replaces it. `phone` is in the per-column
+ * self-service UPDATE grant, so the member's own session client writes it.
+ */
+export async function updatePhone(
+  _prevState: RoutineActionState,
+  formData: FormData
+): Promise<RoutineActionState> {
+  const session = await verifySession();
+
+  const result = normalizePhone(formData.get("phone"));
+  if (!result.ok) return { status: "error", message: result.message };
+
+  try {
+    const supabase = await createClient();
+    const { error } = await supabase.from("profiles").update({ phone: result.e164 }).eq("id", session.userId);
+    if (error) {
+      return { status: "error", message: "Something went wrong saving this. Please try again." };
+    }
+  } catch {
+    return { status: "error", message: "Something went wrong saving this. Please try again." };
+  }
+
+  revalidatePath("/settings");
+  revalidatePath("/workspace/settings");
+  revalidatePath("/admin/settings");
+  revalidatePath("/events", "layout");
   return { status: "success" };
 }

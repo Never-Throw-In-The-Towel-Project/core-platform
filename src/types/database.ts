@@ -54,6 +54,11 @@ export interface Profile {
    *  Null for accounts created before this landed, until they're re-prompted. */
   full_name: string | null;
   date_of_birth: string | null;
+  /** Contact number in E.164 (+447400123456). Gathered at signup; mandatory to
+   *  book an event (book_event enforces it). Null for accounts that predate it
+   *  or were invited by their company, until they add it (at booking or in
+   *  Settings). Own-row only; NTITT admins see it on event attendee lists. */
+  phone: string | null;
   /** Default community identity (full_name | first_name_only | anonymous). */
   community_identity_preference: CommunityIdentityPreference;
   /** Proof-of-consent for the Terms & Privacy agreed at signup. Service-role
@@ -461,6 +466,10 @@ export interface EventBooking {
   user_id: string | null;
   guest_name: string | null;
   guest_email: string | null;
+  /** A guest booker's contact number (E.164). Null on member bookings (their
+   *  number is profiles.phone) and on guest bookings made before phones were
+   *  required. */
+  guest_phone: string | null;
   status: EventBookingStatus;
   created_at: string;
   updated_at: string;
@@ -472,10 +481,20 @@ export interface EventWithBooking extends EventRow {
   my_booking_status: EventBookingStatus | null;
 }
 
-// A booking row joined to the member's display name (member bookings only;
-// guests carry their own name), for the admin attendee roster.
+// A booking row joined to the member's name (member bookings only; guests carry
+// their own name), for the organiser attendee roster.
 export interface EventBookingWithIdentity extends EventBooking {
+  /** NTITT admin roster: the member's real name (full_name, falling back to
+   *  their handle). HR Workspace roster: their display_name, as before. */
   member: { display_name: string } | null;
+  /** The attendee's contact number (E.164) -- profiles.phone for a member,
+   *  guest_phone for a guest. Populated ONLY on the NTITT admin roster; always
+   *  null on the HR Workspace roster (employers never see staff numbers), where
+   *  guest_phone is blanked too. */
+  contact_phone: string | null;
+  /** contact_phone formatted for reading (+44 7400 123456), done server-side so
+   *  the number-format metadata never ships to the browser. */
+  contact_phone_display: string | null;
 }
 
 // Notice Board -- an ad-hoc "promo card" an ntitt_admin surfaces on the members'

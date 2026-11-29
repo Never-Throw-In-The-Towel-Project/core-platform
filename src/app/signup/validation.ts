@@ -1,10 +1,12 @@
 import { isIdentityPreference } from "@/lib/identity/preference";
+import { phoneShapeError } from "@/lib/phone/shape";
 
 export type SignupFields = {
   fullName: string;
   dateOfBirth: string; // yyyy-mm-dd from <input type="date">, or "" if unset
   identityPreference: string;
   email: string;
+  phone: string;
   password: string;
   confirmPassword: string;
   consent: boolean;
@@ -29,6 +31,8 @@ export function validateSignupFields(fields: SignupFields): string | null {
   if (dob) return dob;
   if (!isIdentityPreference(fields.identityPreference)) return "Choose how you'd like to appear in the community.";
   if (!isLikelyEmail(fields.email)) return "Enter a valid email address.";
+  const phone = phoneShapeError(fields.phone);
+  if (phone) return phone;
   if (fields.password.length < 8) return "Password must be at least 8 characters.";
   if (fields.password !== fields.confirmPassword) return "Passwords don't match.";
   if (!fields.consent) return "Please agree to the Terms of Service and Privacy Policy to continue.";

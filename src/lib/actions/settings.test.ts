@@ -22,7 +22,7 @@ vi.mock("@/lib/supabase/server", () => ({
   createClient: () => Promise.resolve({ from: fromMock }),
 }));
 
-const { updateIdentity } = await import("./settings");
+const { updateIdentity, updatePhone } = await import("./settings");
 const { initialRoutineState } = await import("./routineState");
 
 function fd(fields: Record<string, string>): FormData {
@@ -122,5 +122,32 @@ describe("updateIdentity", () => {
       fd({ fullName: "Alex Morgan", identityPreference: "full_name", dateOfBirth: "2012-01-01" })
     );
     expect(teen.status).toBe("success");
+  });
+});
+
+describe("updatePhone", () => {
+  it("stores the number normalised to E.164, scoped to the session user", async () => {
+    const state = await updatePhone(initialRoutineState, fd({ phone: "07400 123456" }));
+    expect(updateMock).toHaveBeenCalledWith({ phone: "+447400123456" });
+    expect(eqMock).toHaveBeenCalledWith("id", "u1");
+    expect(state.status).toBe("success");
+  });
+
+  it("refuses an empty number -- it's mandatory for events, so it can't be cleared", async () => {
+    const state = await updatePhone(initialRoutineState, fd({ phone: "  " }));
+    expect(state).toEqual({ status: "error", message: "Enter your mobile number." });
+    expect(updateMock).not.toHaveBeenCalled();
+  });
+
+  it("refuses an invalid number without writing", async () => {
+    const state = await updatePhone(initialRoutineState, fd({ phone: "12345" }));
+    expect(state.status).toBe("error");
+    expect(updateMock).not.toHaveBeenCalled();
+  });
+
+  it("surfaces a generic error when the write fails", async () => {
+    eqMock.mockResolvedValueOnce({ error: { message: "boom" } } as never);
+    const state = await updatePhone(initialRoutineState, fd({ phone: "07400 123456" }));
+    expect(state).toEqual({ status: "error", message: "Something went wrong saving this. Please try again." });
   });
 });

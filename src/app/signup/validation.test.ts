@@ -6,6 +6,7 @@ const valid: SignupFields = {
   dateOfBirth: "1990-12-10",
   identityPreference: "full_name",
   email: "ada@example.com",
+  phone: "07400 123456",
   password: "correcthorse",
   confirmPassword: "correcthorse",
   consent: true,
@@ -45,6 +46,16 @@ describe("validateSignupFields", () => {
     expect(validateSignupFields({ ...valid, email: "adaexample.com" })).toBe(
       "Enter a valid email address."
     );
+  });
+
+  it("requires a mobile number, after the email (field order)", () => {
+    expect(validateSignupFields({ ...valid, phone: "" })).toBe("Enter your mobile number.");
+    expect(validateSignupFields({ ...valid, email: "ada@", phone: "" })).toBe("Enter a valid email address.");
+  });
+
+  it("rejects an obviously malformed mobile number before a round-trip", () => {
+    expect(validateSignupFields({ ...valid, phone: "ring me" })).toBe("Enter a valid mobile number.");
+    expect(validateSignupFields({ ...valid, phone: "123" })).toBe("Enter a valid mobile number.");
   });
 
   it("enforces the 8-character minimum password", () => {

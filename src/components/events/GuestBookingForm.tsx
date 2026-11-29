@@ -4,21 +4,25 @@ import { useActionState, useState } from "react";
 import { requestGuestBooking } from "@/lib/actions/events";
 import { initialRoutineState } from "@/lib/actions/routineState";
 import { TextField } from "@/components/ui/form";
+import { phoneShapeError } from "@/lib/phone/shape";
 
 const BTN =
   "border-2 border-foreground px-6 py-3 text-sm font-extrabold uppercase tracking-wide text-foreground transition-colors hover:bg-foreground hover:text-background disabled:opacity-50";
 
-type GuestErrors = { name?: string; email?: string };
+type GuestErrors = { name?: string; email?: string; phone?: string };
 
-function validateGuest(name: string, email: string): GuestErrors {
+function validateGuest(name: string, email: string, phone: string): GuestErrors {
   const errs: GuestErrors = {};
   if (!name.trim()) errs.name = "Add your name.";
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) errs.email = "Enter a valid email address.";
+  const phoneError = phoneShapeError(phone);
+  if (phoneError) errs.phone = phoneError;
   return errs;
 }
 
 /**
- * Book onto an event as a guest -- name + email, no account. Submits to
+ * Book onto an event as a guest -- name, email and mobile number (mandatory to
+ * attend: NTITT contacts attendees, sometimes on WhatsApp), no account. Submits to
  * requestGuestBooking, which emails a double opt-in confirm link (the seat is
  * only claimed once they click it). Controlled + client-validated so a slip
  * highlights the field instead of clearing what they typed.
@@ -27,6 +31,7 @@ export function GuestBookingForm({ eventId, slug, isFull }: { eventId: string; s
   const [state, action, pending] = useActionState(requestGuestBooking, initialRoutineState);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
   const [errors, setErrors] = useState<GuestErrors>({});
   const [submitAttempted, setSubmitAttempted] = useState(false);
 
@@ -37,18 +42,19 @@ export function GuestBookingForm({ eventId, slug, isFull }: { eventId: string; s
     if (state.status === "success") {
       setName("");
       setEmail("");
+      setPhone("");
       setErrors({});
       setSubmitAttempted(false);
     }
   }
 
-  function revalidate(nextName: string, nextEmail: string) {
-    if (submitAttempted) setErrors(validateGuest(nextName, nextEmail));
+  function revalidate(nextName: string, nextEmail: string, nextPhone: string) {
+    if (submitAttempted) setErrors(validateGuest(nextName, nextEmail, nextPhone));
   }
 
   function handleSubmit() {
     setSubmitAttempted(true);
-    const errs = validateGuest(name, email);
+    const errs = validateGuest(name, email, phone);
     setErrors(errs);
     if (errs.name) {
       document.getElementById("guest-name")?.focus();
@@ -58,11 +64,16 @@ export function GuestBookingForm({ eventId, slug, isFull }: { eventId: string; s
       document.getElementById("guest-email")?.focus();
       return;
     }
+    if (errs.phone) {
+      document.getElementById("guest-phone")?.focus();
+      return;
+    }
     const fd = new FormData();
     fd.set("eventId", eventId);
     fd.set("slug", slug);
     fd.set("name", name.trim());
     fd.set("email", email.trim());
+    fd.set("phone", phone.trim());
     action(fd);
   }
 
@@ -81,7 +92,7 @@ export function GuestBookingForm({ eventId, slug, isFull }: { eventId: string; s
             error={errors.name}
             onChange={(e) => {
               setName(e.target.value);
-              revalidate(e.target.value, email);
+              revalidate(e.target.value, email, phone);
             }}
             maxLength={100}
             autoComplete="name"
@@ -94,10 +105,27 @@ export function GuestBookingForm({ eventId, slug, isFull }: { eventId: string; s
             error={errors.email}
             onChange={(e) => {
               setEmail(e.target.value);
-              revalidate(name, e.target.value);
+              revalidate(name, e.target.value, phone);
             }}
             maxLength={200}
             autoComplete="email"
+          />
+          <TextField
+            id="guest-phone"
+            label="Your mobile number"
+            type="tel"
+            inputMode="tel"
+            value={phone}
+            error={errors.phone}
+            onChange={(e) => {
+              setPhone(e.target.value);
+              revalidate(name, email, e.target.value);
+            }}
+            maxLength={40}
+            autoComplete="tel"
+            placeholder="07400 123456"
+            wrapClassName="sm:col-span-2"
+            hint="Needed to attend — we use it only to contact you about this event (details and anything to bring), sometimes on WhatsApp. Not a UK number? Start with your country code."
           />
         </div>
         <button type="submit" disabled={pending} className={BTN}>

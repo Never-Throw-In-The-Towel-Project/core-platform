@@ -1,8 +1,10 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { bookEvent, cancelBooking } from "@/lib/actions/events";
 import { initialRoutineState } from "@/lib/actions/routineState";
+import { phoneShapeError } from "@/lib/phone/shape";
+import { TextField } from "@/components/ui/form";
 import type { EventBookingStatus } from "@/types/database";
 
 const PRIMARY =
@@ -16,20 +18,44 @@ const OUTLINE =
  * side; this component only reflects the caller's current status and reports the
  * outcome message. Hidden entirely when the event isn't bookable (cancelled or
  * already passed) -- the page renders a plain status line instead.
+ *
+ * A mobile number is mandatory to book. A member with none on file (`hasPhone`
+ * false -- they predate signup collecting it, or were invited by their company)
+ * gets a phone field above the button; bookEvent saves it to their profile and
+ * books them in one go. Controlled, so a typo survives the error round-trip
+ * (React resets an uncontrolled form after its action runs).
  */
 export function EventBookButton({
   eventId,
   slug,
   myStatus,
   isFull,
+  hasPhone,
 }: {
   eventId: string;
   slug: string;
   myStatus: EventBookingStatus | null;
   isFull: boolean;
+  hasPhone: boolean;
 }) {
   const [bookState, bookAction, bookPending] = useActionState(bookEvent, initialRoutineState);
   const [cancelState, cancelAction, cancelPending] = useActionState(cancelBooking, initialRoutineState);
+  const [phone, setPhone] = useState("");
+  const [phoneError, setPhoneError] = useState<string | null>(null);
+
+  function submitBooking(formData: FormData) {
+    if (!hasPhone) {
+      const shape = phoneShapeError(phone);
+      if (shape) {
+        setPhoneError(shape);
+        document.getElementById("book-phone")?.focus();
+        return;
+      }
+      setPhoneError(null);
+      formData.set("phone", phone.trim());
+    }
+    bookAction(formData);
+  }
 
   const booked = myStatus === "confirmed" || myStatus === "waitlisted";
   const message =
@@ -63,9 +89,28 @@ export function EventBookButton({
           </form>
         </div>
       ) : (
-        <form action={bookAction}>
+        <form action={submitBooking} noValidate className="space-y-3">
           <input type="hidden" name="eventId" value={eventId} />
           <input type="hidden" name="slug" value={slug} />
+          {!hasPhone && (
+            <TextField
+              id="book-phone"
+              label="Your mobile number"
+              type="tel"
+              inputMode="tel"
+              autoComplete="tel"
+              value={phone}
+              error={phoneError ?? undefined}
+              onChange={(e) => {
+                setPhone(e.target.value);
+                if (phoneError) setPhoneError(phoneShapeError(e.target.value));
+              }}
+              placeholder="07400 123456"
+              maxLength={40}
+              wrapClassName="max-w-sm"
+              hint="Needed to attend. We’ll use it only to contact you about events you book — details and anything to bring — sometimes on WhatsApp. It’s saved to your profile (change it any time in Settings). Not a UK number? Start with your country code."
+            />
+          )}
           <button type="submit" disabled={bookPending} className={PRIMARY}>
             {bookPending ? "…" : isFull ? "Join the waitlist" : "Book your spot"}
           </button>

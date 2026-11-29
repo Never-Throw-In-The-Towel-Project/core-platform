@@ -10,6 +10,7 @@ import { DIRECT_COMPANY_ID } from "@/lib/tenant/constants";
 import { isSafeRedirectPath } from "@/lib/auth/redirect";
 import { generateAnonHandle } from "@/lib/identity/preference";
 import { CURRENT_TERMS_VERSION } from "@/lib/legal/consent";
+import { normalizePhone } from "@/lib/phone/normalize";
 import { type RoutineActionState } from "./routineState";
 
 const SignupSchema = z
@@ -26,6 +27,17 @@ const SignupSchema = z
       .refine((v) => new Date(v) <= new Date(), "Your date of birth can't be in the future.")
       .refine((v) => new Date(v).getUTCFullYear() >= 1900, "Enter a valid date of birth."),
     identityPreference: z.enum(["full_name", "first_name_only", "anonymous"]),
+    // Mandatory: a phone number is a condition of attending NTITT events (we
+    // contact attendees, sometimes on WhatsApp, with event details and kit
+    // requirements). Normalised to E.164 -- the form that's stored.
+    phone: z.string().transform((value, ctx) => {
+      const result = normalizePhone(value);
+      if (!result.ok) {
+        ctx.addIssue({ code: "custom", message: result.message });
+        return z.NEVER;
+      }
+      return result.e164;
+    }),
   })
   .refine((data) => data.password === data.confirmPassword, {
     message: "Passwords don't match.",
@@ -44,7 +56,7 @@ const SignupSchema = z
  *
  * The profiles row is finalized here via the admin client right after signUp
  * succeeds. The handle_new_user trigger has already created a baseline
- * (employee / DIRECT) row; this fills in the real name, DOB, anonymity
+ * (employee / DIRECT) row; this fills in the real name, DOB, phone, anonymity
  * preference and recorded consent on top -- but as a GUARDED update that only
  * touches a row still in that untouched self-signup state, so a pending invitee
  * whose email is reused through this public path can never have their profile
@@ -74,6 +86,7 @@ export async function signUp(
     fullName: formData.get("fullName"),
     dateOfBirth: formData.get("dateOfBirth"),
     identityPreference: formData.get("identityPreference"),
+    phone: formData.get("phone") ?? "",
   });
   if (!parsed.success) {
     return { status: "error", message: parsed.error.issues[0].message };
@@ -154,6 +167,7 @@ export async function signUp(
         display_name: generateAnonHandle(data.user.id),
         date_of_birth: parsed.data.dateOfBirth,
         community_identity_preference: parsed.data.identityPreference,
+        phone: parsed.data.phone,
         // Durable proof-of-consent for the Terms & Privacy tick (service-role
         // write only -- a record the member could rewrite wouldn't be proof).
         tc_agreed_at: new Date().toISOString(),

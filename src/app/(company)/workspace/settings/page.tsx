@@ -4,6 +4,8 @@ import { DEFAULT_SKIN } from "@/lib/app/skin";
 import { AccountSettingsCard } from "@/components/settings/AccountSettingsCard";
 import { MyCompanyForm, type MyCompany } from "@/components/company/MyCompanyForm";
 import { CompanyLicenceCard } from "@/components/company/CompanyLicenceCard";
+import { PhoneForm } from "@/components/settings/PhoneForm";
+import { formatPhoneForDisplay } from "@/lib/phone/normalize";
 
 /**
  * Workspace › Settings, for the HR admin: their own account (display name), and
@@ -44,6 +46,9 @@ export default async function WorkspaceSettingsPage() {
 
       <div className="mt-8">
         <AccountSettingsCard displayName={profile.display_name} email={session.email} showReminderLink />
+      </div>
+      <div className="mt-4">
+        <PhoneForm currentPhone={profile.phone ? formatPhoneForDisplay(profile.phone) : null} />
       </div>
 
       <CompanyLicenceCard companyId={profile.company_id} />
