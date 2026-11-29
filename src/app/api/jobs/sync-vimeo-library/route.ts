@@ -3,6 +3,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { verifyCronRequest } from "@/lib/auth/cron";
 import { syncVimeoLibrary } from "@/lib/vimeo/sync";
 import { reconcileVimeoLibrary } from "@/lib/vimeo/reconcile";
+import { refreshVimeoMetadata } from "@/lib/vimeo/metadataRefresh";
 
 /**
  * Hourly Vimeo sync — keeps the Library in step with Vimeo in BOTH directions:
@@ -18,6 +19,10 @@ import { reconcileVimeoLibrary } from "@/lib/vimeo/reconcile";
  *    does not exist" player. Unpublish, not delete — the row/tags/progress are
  *    kept; conservative + fail-safe (a failed or empty account scan retires
  *    nothing). See lib/vimeo/reconcile.ts.
+ *
+ *  - REFRESH (refreshVimeoMetadata): keeps a still-present video's thumbnail,
+ *    duration and play-hash in step with Vimeo, and its title too while the
+ *    operator hasn't curated it on the platform. See lib/vimeo/metadataRefresh.ts.
  *
  * Idempotent (dedup by vimeo_id — a re-run only ever adds what's genuinely new)
  * and bounded (imports at most a batch per tick; a large backlog drains over
@@ -78,5 +83,25 @@ export async function GET(request: NextRequest) {
     }
   }
 
-  return NextResponse.json({ ok: true, imported: result.imported, more: result.more, retired });
+  // Refresh the metadata of videos still present on Vimeo (thumbnail, duration,
+  // play-hash always; title only while the operator hasn't curated it). Shares
+  // the same account scan shape; fail-safe (a failed scan writes nothing).
+  const refreshed = await refreshVimeoMetadata(supabase);
+  let updated = 0;
+  if (refreshed.status === "error") {
+    console.error("[cron:sync-vimeo-library] metadata refresh failed", refreshed.message);
+  } else if (refreshed.status === "skipped") {
+    console.warn(`[cron:sync-vimeo-library] metadata refresh skipped (${refreshed.reason})`);
+  } else if (refreshed.status === "success") {
+    updated = refreshed.updated;
+    if (updated > 0 || refreshed.failed > 0) {
+      console.log(
+        `[cron:sync-vimeo-library] refreshed ${updated} video(s)` +
+          (refreshed.failed > 0 ? `, ${refreshed.failed} failed` : "") +
+          (refreshed.more ? " (more to refresh — next tick continues)" : "")
+      );
+    }
+  }
+
+  return NextResponse.json({ ok: true, imported: result.imported, more: result.more, retired, updated });
 }

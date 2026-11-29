@@ -42,9 +42,22 @@ export interface VimeoInsertRow {
   created_by: string | null;
 }
 
-const TITLE_MAX = 200; // mirrors ContentInputSchema.title
+export const VIMEO_TITLE_MAX = 200; // mirrors ContentInputSchema.title
 const SUMMARY_MAX = 1000; // mirrors ContentInputSchema.summary
 const TAG_MAX = 40; // mirrors the tag hygiene in lib/ai/contentTags
+
+/**
+ * The content_items title we derive from a Vimeo video's `name`: trimmed, with a
+ * stable fallback for an empty name, bounded to the column limit. The single
+ * source of truth for this mapping so the importer and the auto-refresh
+ * (lib/vimeo/metadataPlan.ts) agree byte-for-byte — the refresh compares a row's
+ * live title against the last synced name to tell a curated title from an
+ * un-curated one, so both paths MUST normalise identically.
+ */
+export function normalizeVimeoTitle(name: string | null | undefined): string {
+  const trimmed = name?.trim() ?? "";
+  return (trimmed !== "" ? trimmed : "Untitled Vimeo video").slice(0, VIMEO_TITLE_MAX);
+}
 
 /**
  * Build one content_items row from a Vimeo video.
@@ -63,8 +76,7 @@ export function buildVimeoInsertRow(
     tags?: string[];
   }
 ): VimeoInsertRow {
-  const name = video.name?.trim() ?? "";
-  const title = (name !== "" ? name : "Untitled Vimeo video").slice(0, TITLE_MAX);
+  const title = normalizeVimeoTitle(video.name);
   const desc = video.description?.trim() ?? "";
   const summary = desc !== "" ? desc.slice(0, SUMMARY_MAX) : null;
 
