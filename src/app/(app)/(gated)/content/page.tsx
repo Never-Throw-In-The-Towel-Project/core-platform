@@ -3,9 +3,11 @@ import { createClient } from "@/lib/supabase/server";
 import {
   listContentItems,
   listLibrarySeries,
+  listCategoryShelves,
   listPickedForYou,
   type ContentFilter,
   type LibrarySeries,
+  type CategoryShelf,
 } from "@/lib/content/queries";
 import { listResumeItems, type ResumeItem } from "@/lib/content/resumeQueries";
 import { listTopicsWithCounts } from "@/lib/content/topicQueries";
@@ -118,6 +120,7 @@ export default async function ContentLibraryPage({
   let items: ContentItem[] = [];
   let total = 0;
   let series: LibrarySeries[] = [];
+  let categoryShelves: CategoryShelf[] = [];
   let shortItems: ContentItem[] = [];
   let readItems: ContentItem[] = [];
   let pickedItems: ContentItem[] = [];
@@ -148,9 +151,10 @@ export default async function ContentLibraryPage({
       // The default browse view: the grid plus the curated shelves and the
       // member's resume row, fetched together. Each shelf renders nothing when
       // its bank is empty (resume renders nothing until there's progress).
-      const [grid, seriesRes, shortRes, readsRes, pickedRes, resumeRes] = await Promise.all([
+      const [grid, seriesRes, categoryRes, shortRes, readsRes, pickedRes, resumeRes] = await Promise.all([
         listContentItems(supabase, { limit: PAGE_SIZE * page }),
         listLibrarySeries(supabase, { maxSeries: 2, maxItems: 10 }),
+        listCategoryShelves(supabase, CATEGORIES.map((c) => c.value), { maxItems: 12 }),
         listContentItems(supabase, { filter: "short", limit: 12 }),
         listContentItems(supabase, { filter: "reads", limit: 12 }),
         listPickedForYou(supabase, { limit: 8 }),
@@ -159,6 +163,7 @@ export default async function ContentLibraryPage({
       items = grid.items;
       total = grid.total;
       series = seriesRes;
+      categoryShelves = categoryRes;
       shortItems = shortRes.items;
       readItems = readsRes.items;
       pickedItems = pickedRes;
@@ -383,6 +388,23 @@ export default async function ContentLibraryPage({
 
             <PickedForYouCarousel items={pickedItems} />
             <ResumeShelf items={resumeItems} />
+
+            {/* Browse-by-category carousels — one shelf per populated category
+                (Mental Fitness / Physical Fitness / Nutrition / Tools & Tips), the
+                Library's primary "find your lane" browse. Each "See all N" opens
+                that category's filtered grid; an empty category is dropped upstream
+                so no shelf renders empty. */}
+            {categoryShelves.map((shelf) => (
+              <Shelf
+                key={shelf.category}
+                eyebrow="Category"
+                title={CATEGORY_LABEL[shelf.category]}
+                seeAllHref={contentHref({ category: shelf.category })}
+                seeAllLabel={`See all ${shelf.total}`}
+                items={shelf.items}
+              />
+            ))}
+
             {series.map((s) => (
               <Shelf
                 key={s.challenge.id}
