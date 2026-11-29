@@ -1,0 +1,25 @@
+-- ============================================================================
+-- SECURITY (audit hardening): podcast_guest_consented_at must not be self-service
+-- writable.
+-- ============================================================================
+-- podcast_guest_consented_at is the durable proof-of-consent record for the
+-- podcast-guest flow ("protects the guest and protects the platform legally" --
+-- 20260731120000_podcast_guest_consent.sql). Yet it sits in the self-service
+-- column UPDATE grant to `authenticated` (20260814100000_lock_profile_privilege_
+-- columns.sql), so a member can bypass updatePodcastGuestOptIn and
+--
+--     PATCH /rest/v1/profiles?id=eq.<self>   { "podcast_guest_consented_at": ... }
+--
+-- directly (own-row RLS allows it) to backdate or forge their own consent
+-- timestamp. A proof-of-consent record the subject can rewrite isn't proof -- the
+-- exact reasoning that deliberately kept tc_agreed_at OFF this grant
+-- (20260908000000_signup_identity_fields.sql: "only the service-role client ever
+-- writes them"). Apply the same rule here: drop the column from the grant so only
+-- the service-role client stamps it. updatePodcastGuestOptIn now writes it via the
+-- service-role client (scoped to the verified session user), like signup does for
+-- tc_agreed_at.
+--
+-- The member-controlled columns podcast_guest_opt_in and
+-- podcast_guest_anonymity_preference STAY in the grant -- they are preferences the
+-- member legitimately sets, not proof records.
+revoke update (podcast_guest_consented_at) on public.profiles from authenticated;

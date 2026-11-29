@@ -3,6 +3,7 @@
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { verifySession, getProfile } from "@/lib/auth/dal";
 import { uploadCommunityImage } from "@/lib/community/imageUpload";
 import { badgeLabel } from "@/lib/gamification/badges";
@@ -413,11 +414,16 @@ export async function updatePodcastGuestOptIn(
     };
   }
 
-  // Wrapped in try/catch: createClient() throws synchronously if the
-  // URL/key are missing or malformed -- same gap already closed elsewhere.
+  // Written via the SERVICE-ROLE client, scoped to the verified session user (never
+  // a client-supplied id): podcast_guest_consented_at is a proof-of-consent record
+  // and is no longer in the self-service column grant (lock_podcast_consent
+  // migration), so a member can't forge/backdate it by PATCHing their own row --
+  // the same pattern signup uses for tc_agreed_at. Wrapped in try/catch:
+  // createAdminClient() throws synchronously if the URL/key are missing or
+  // malformed -- same gap already closed elsewhere.
   try {
-    const supabase = await createClient();
-    const { error } = await supabase
+    const admin = createAdminClient();
+    const { error } = await admin
       .from("profiles")
       .update(
         parsed.data.optIn === "true"
