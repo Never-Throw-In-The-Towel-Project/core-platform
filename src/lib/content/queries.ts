@@ -1,6 +1,6 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { Challenge, ContentItem, ContentStage, WorkoutSetting } from "@/types/database";
+import type { Challenge, ContentItem, ContentStage, VideoCategory, WorkoutSetting } from "@/types/database";
 import { escapeFilterValue } from "@/lib/supabase/filterEscape";
 import { listPublishedChallenges, getChallengeDays } from "@/lib/challenges/queries";
 
@@ -94,6 +94,32 @@ export async function listContentItems(
 
   const { data, count } = await query;
   return { items: (data as ContentItem[] | null) ?? [], total: count ?? 0 };
+}
+
+/** One "Browse by category" carousel: a category's first items plus its exact
+ *  total, for the "See all N" link to the category-filtered grid. */
+export type CategoryShelf = { category: VideoCategory; items: ContentItem[]; total: number };
+
+/**
+ * The per-category carousels for the Library's browse view. For each requested
+ * category (kept in the given order), fetch its first `maxItems` items plus the
+ * exact total, reusing the same RLS-scoped list+count path as search / category /
+ * filter. Categories with no visible content are dropped, so a shelf never renders
+ * empty.
+ */
+export async function listCategoryShelves(
+  supabase: AnyClient,
+  categories: VideoCategory[],
+  opts: { maxItems?: number } = {}
+): Promise<CategoryShelf[]> {
+  const maxItems = opts.maxItems ?? 12;
+  const shelves = await Promise.all(
+    categories.map(async (category) => {
+      const { items, total } = await listContentItems(supabase, { category, limit: maxItems });
+      return { category, items, total };
+    })
+  );
+  return shelves.filter((s) => s.items.length > 0);
 }
 
 /** One Library "Series" shelf: a published challenge and its content items in
