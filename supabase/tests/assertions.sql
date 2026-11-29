@@ -2159,8 +2159,14 @@ begin
   if npol <> 3 then
     raise exception 'expected the k-anon floor in all 3 aggregate read policies, found %', npol;
   end if;
+  -- company_headcount is now authorization-scoped (scope_company_headcount
+  -- migration): a bare call with no JWT claims gets 0. The k-anon RLS reads below
+  -- exercise the hr_admin path; this direct count is the PDF-cron / floor-check
+  -- path, which runs as the service role -- set that claim locally for the call
+  -- (is_local = true, so it resets at the end of this DO block's transaction).
+  perform set_config('request.jwt.claim.role', 'service_role', true);
   if public.company_headcount('c1000000-0000-0000-0000-0000000000c1') <> 4 then
-    raise exception 'company_headcount miscounted the 4-employee fixture';
+    raise exception 'company_headcount miscounted the 4-employee fixture (service-role path)';
   end if;
 end
 $$;
@@ -2547,6 +2553,77 @@ end
 $$;
 reset role;
 select set_config('request.jwt.claim.sub', '', false);
+
+-- ---------------------------------------------------------------------------
+-- 33  company_headcount() is authorization-scoped (audit hardening,
+--     scope_company_headcount migration). It was SECURITY DEFINER + granted to
+--     `authenticated`, so ANY logged-in user could call it over the PostgREST RPC
+--     and read any company's exact employee count. It now returns a real count
+--     only to the service role, an ntitt_admin, or the cid's OWN hr_admin; every
+--     other caller gets 0. The k-anon RLS floor still works because an hr_admin
+--     reading THEIR OWN company is exactly the authorized case (proven in 25).
+--     Reuses K-Anon Co (now 5 employees + hr_admin ka-hr c1..f0) and usera
+--     (a0..0a, a Company A employee) as the unrelated caller.
+-- ---------------------------------------------------------------------------
+reset role;
+select set_config('request.jwt.claim.sub', '', false);
+select set_config('request.jwt.claim.role', '', false);
+do $$
+begin
+  -- BLOCKED: an unrelated authenticated user (Company A employee) learns nothing
+  -- about another company's headcount -- the exact cross-tenant probe this closes.
+  perform set_config('request.jwt.claim.sub', 'a0000000-0000-0000-0000-00000000000a', true);
+  perform set_config('request.jwt.claim.role', 'authenticated', true);
+  if public.company_headcount('c1000000-0000-0000-0000-0000000000c1') <> 0 then
+    raise exception 'FAIL headcount-scope: an unrelated authenticated user read another company''s headcount';
+  end if;
+
+  -- ALLOWED: the company's OWN hr_admin gets the real count (the k-anon RLS case).
+  perform set_config('request.jwt.claim.sub', 'c1000000-0000-0000-0000-0000000000f0', true);
+  perform set_config('request.jwt.claim.role', 'authenticated', true);
+  if public.company_headcount('c1000000-0000-0000-0000-0000000000c1') <> 5 then
+    raise exception 'FAIL headcount-scope: the company''s own hr_admin got a wrong/blocked count';
+  end if;
+
+  -- ALLOWED: the service role (the day-90 PDF / floor-check path) for any company.
+  perform set_config('request.jwt.claim.sub', '', true);
+  perform set_config('request.jwt.claim.role', 'service_role', true);
+  if public.company_headcount('c1000000-0000-0000-0000-0000000000c1') <> 5 then
+    raise exception 'FAIL headcount-scope: the service role was blocked from the real count';
+  end if;
+
+  raise notice 'PASS  33 company_headcount scoped: unrelated user 0, own hr_admin + service_role get the real count';
+end
+$$;
+reset role;
+select set_config('request.jwt.claim.sub', '', false);
+select set_config('request.jwt.claim.role', '', false);
+
+-- ---------------------------------------------------------------------------
+-- 34  podcast_guest_consented_at is NOT self-service writable (audit hardening,
+--     lock_podcast_consent migration). It is a proof-of-consent record, so only
+--     the service-role client may stamp it (updatePodcastGuestOptIn does) --
+--     mirroring tc_agreed_at. The member-controlled opt-in + anonymity preference
+--     stay writable.
+-- ---------------------------------------------------------------------------
+do $$
+begin
+  if has_column_privilege('authenticated','public.profiles','podcast_guest_consented_at','update') then
+    raise exception 'authenticated can UPDATE profiles.podcast_guest_consented_at (a forgeable consent record)';
+  end if;
+  if has_column_privilege('anon','public.profiles','podcast_guest_consented_at','update') then
+    raise exception 'anon can UPDATE profiles.podcast_guest_consented_at';
+  end if;
+  -- The member-controlled columns stay writable (opt-in flow must still work).
+  if not has_column_privilege('authenticated','public.profiles','podcast_guest_opt_in','update') then
+    raise exception 'authenticated lost UPDATE on profiles.podcast_guest_opt_in (breaks podcast opt-in)';
+  end if;
+  if not has_column_privilege('authenticated','public.profiles','podcast_guest_anonymity_preference','update') then
+    raise exception 'authenticated lost UPDATE on profiles.podcast_guest_anonymity_preference';
+  end if;
+  raise notice 'PASS  34 podcast_guest_consented_at UPDATE revoked (service-role-only proof); opt-in/anonymity kept';
+end
+$$;
 
 \echo ''
 \echo 'ALL ASSERTIONS PASSED'
