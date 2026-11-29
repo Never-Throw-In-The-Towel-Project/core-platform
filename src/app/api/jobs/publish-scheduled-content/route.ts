@@ -28,8 +28,10 @@ export async function GET(request: NextRequest) {
     .from("content_items")
     // Clear scheduled_for as we publish: the date is a one-time "publish when it
     // arrives" instruction, now spent. Leaving it set would let a later manual
-    // unpublish match this same query and silently re-publish the item.
-    .update({ is_published: true, scheduled_for: null })
+    // unpublish match this same query and silently re-publish the item. Clear
+    // vimeo_retired_at too, so a published row never carries a stale retire stamp
+    // (upholds the invariant: non-null ⇔ currently sync-retired).
+    .update({ is_published: true, scheduled_for: null, vimeo_retired_at: null })
     .eq("is_published", false)
     .not("scheduled_for", "is", null)
     .lte("scheduled_for", today)
