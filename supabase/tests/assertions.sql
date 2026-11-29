@@ -2754,5 +2754,75 @@ reset role;
 select set_config('request.jwt.claim.sub', '', false);
 select set_config('request.jwt.claim.role', '', false);
 
+-- ---------------------------------------------------------------------------
+-- 36  Member booking functions are signed-in only (20261129160000). anon must
+--     not be able to EXECUTE book_event / cancel_my_booking at all (the default
+--     PUBLIC grant is revoked); authenticated + service_role keep it. The
+--     earlier live booking tests (8*) already prove members can still book and
+--     cancel with these grants, and 35 proves the guest-phone trigger still fires.
+-- ---------------------------------------------------------------------------
+do $$
+begin
+  if has_function_privilege('anon','public.book_event(uuid)','execute') then
+    raise exception 'anon can EXECUTE book_event';
+  end if;
+  if has_function_privilege('anon','public.cancel_my_booking(uuid)','execute') then
+    raise exception 'anon can EXECUTE cancel_my_booking';
+  end if;
+  if not has_function_privilege('authenticated','public.book_event(uuid)','execute') then
+    raise exception 'authenticated lost EXECUTE on book_event (members can''t book)';
+  end if;
+  if not has_function_privilege('authenticated','public.cancel_my_booking(uuid)','execute') then
+    raise exception 'authenticated lost EXECUTE on cancel_my_booking (members can''t cancel)';
+  end if;
+  if not has_function_privilege('service_role','public.book_event(uuid)','execute') then
+    raise exception 'service_role lost EXECUTE on book_event';
+  end if;
+  if has_function_privilege('anon','public.require_guest_booking_phone()','execute') then
+    raise exception 'anon can EXECUTE require_guest_booking_phone';
+  end if;
+  raise notice 'PASS  36 book_event/cancel_my_booking: anon blocked; authenticated + service_role kept';
+end
+$$;
+
+-- 36b LIVE: an anon RPC call is refused by privilege, not merely by the function body.
+set role anon;
+do $$
+begin
+  begin
+    perform public.book_event('ea000000-0000-0000-0000-0000000000e1');
+    raise exception 'FAIL booking-lockdown: anon executed book_event';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.cancel_my_booking('ea000000-0000-0000-0000-0000000000e1');
+    raise exception 'FAIL booking-lockdown: anon executed cancel_my_booking';
+  exception when insufficient_privilege then null;
+  end;
+  raise notice 'PASS  36b live: anon calling book_event/cancel_my_booking -> permission denied';
+end
+$$;
+reset role;
+
+-- 36c LIVE: a signed-in member can still book after the lockdown (fresh event,
+-- usera has a phone on file from the 8p fixture).
+insert into public.events (id, company_id, title, slug, starts_at, capacity, is_published) values
+  ('ea000000-0000-0000-0000-0000000000f6', null, 'Lockdown dip', 'lockdown-dip', now() + interval '9 days', null, true);
+select set_config('request.jwt.claim.sub', 'a0000000-0000-0000-0000-00000000000a', false);
+select set_config('request.jwt.claim.role', 'authenticated', false);
+set role authenticated;
+do $$
+declare st text;
+begin
+  st := public.book_event('ea000000-0000-0000-0000-0000000000f6');
+  if st <> 'confirmed' then raise exception 'FAIL booking-lockdown: member booking returned %', st; end if;
+  perform public.cancel_my_booking('ea000000-0000-0000-0000-0000000000f6');
+  raise notice 'PASS  36c live: a signed-in member still books + cancels after the lockdown';
+end
+$$;
+reset role;
+select set_config('request.jwt.claim.sub', '', false);
+select set_config('request.jwt.claim.role', '', false);
+
 \echo ''
 \echo 'ALL ASSERTIONS PASSED'
