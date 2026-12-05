@@ -13,6 +13,7 @@ import { listResumeItems, type ResumeItem } from "@/lib/content/resumeQueries";
 import { listTopicsWithCounts } from "@/lib/content/topicQueries";
 import { listStagesWithCounts } from "@/lib/content/stageQueries";
 import { STAGE_META, isContentStage } from "@/lib/content/stageConfig";
+import { groupByBodyPart } from "@/lib/content/bodyParts";
 import { ContentCard } from "@/components/content/ContentCard";
 import { Shelf } from "@/components/content/Shelf";
 import { ResumeShelf } from "@/components/content/ResumeShelf";
@@ -38,6 +39,9 @@ const CATEGORY_LABEL: Record<VideoCategory, string> = {
   nutrition: "Nutrition",
   tools_tips: "Tools & Tips",
 };
+
+const isVideoCategory = (v: string | undefined): v is VideoCategory =>
+  CATEGORIES.some((c) => c.value === v);
 
 const FILTERS: ContentFilter[] = ["short", "reads"];
 const FILTER_META: Record<ContentFilter, { eyebrow: string; heading: string }> = {
@@ -89,8 +93,9 @@ const PILL_INACTIVE = "border-rule-border text-muted hover:border-foreground hov
  * shared data-surface="ink" scope. The default browse view leads with the
  * "Where you are" phase cards and curated shelves (Series, Under 3 minutes,
  * Read & download) plus the "Browse by topic" rooms above the paginated
- * all-content grid; a where-you-are / search / category / topic / shelf filter
- * collapses to the focused grid. Topics come from the AI-tagged open taxonomy
+ * all-content grid. A category on its own opens as left-to-right carousels
+ * (Physical Fitness: one per body part); a where-you-are / search / topic /
+ * shelf filter (alone or combined with a category) collapses to the focused grid. Topics come from the AI-tagged open taxonomy
  * (content_topics); the "Where you are" stages are the fixed three-phase journey
  * (content_item_stages, AI-tagged) — start_here → in_it → rebuilding.
  */
@@ -135,8 +140,15 @@ export default async function ContentLibraryPage({
     const activeTopic = topicParam ? topics.find((t) => t.slug === topicParam) : undefined;
     const topicId = activeTopic?.id;
     const isFiltered = Boolean(q || category || filter || topicId || stage);
+    // A category on its own (no search / topic / stage / shelf filter) is browsed
+    // as carousels, so it needs the whole category, not a grid page.
+    const isCategoryCarousel = isVideoCategory(category) && !q && !filter && !topicId && !stage;
 
-    if (isFiltered) {
+    if (isCategoryCarousel) {
+      const result = await listContentItems(supabase, { category });
+      items = result.items;
+      total = result.total;
+    } else if (isFiltered) {
       const result = await listContentItems(supabase, {
         q,
         category,
@@ -180,6 +192,18 @@ export default async function ContentLibraryPage({
   // (same rule the topic row uses), so a pill never leads to an empty result.
   const populatedStages = stages.filter((s) => s.count > 0);
   const filtered = Boolean(q || category || filter || activeTopic || stage);
+  // Same rule as the fetch above: a lone category renders as left-to-right
+  // carousels (Anthony: browse each category like a shelf on the "All" view).
+  // Physical Fitness splits into one carousel per body part (from each video's
+  // tags, src/lib/content/bodyParts.ts); the smaller categories are one carousel.
+  const categoryCarousel = isVideoCategory(category) && !q && !filter && !activeTopic && !stage;
+  const carouselRows = !categoryCarousel
+    ? []
+    : category === "physical_fitness"
+      ? groupByBodyPart(items).map((r) => ({ key: r.key, title: r.label, items: r.items }))
+      : items.length > 0
+        ? [{ key: "all", title: "Every video", items }]
+        : [];
   const shown = items.length;
   const hasMore = shown < total;
 
@@ -484,7 +508,9 @@ export default async function ContentLibraryPage({
             <div className="flex shrink-0 items-baseline gap-4">
               {total > 0 && (
                 <span className="text-xs font-semibold text-muted">
-                  {shown.toLocaleString("en-GB")} of {total.toLocaleString("en-GB")} shown
+                  {categoryCarousel
+                    ? `${total.toLocaleString("en-GB")} ${total === 1 ? "video" : "videos"}`
+                    : `${shown.toLocaleString("en-GB")} of ${total.toLocaleString("en-GB")} shown`}
                 </span>
               )}
               {filtered && (
@@ -514,6 +540,17 @@ export default async function ContentLibraryPage({
                   Browse everything
                 </Link>
               )}
+            </div>
+          ) : categoryCarousel ? (
+            <div className="mt-8 space-y-12">
+              {carouselRows.map((row) => (
+                <Shelf
+                  key={row.key}
+                  title={row.title}
+                  description={`${row.items.length} ${row.items.length === 1 ? "video" : "videos"}`}
+                  items={row.items}
+                />
+              ))}
             </div>
           ) : (
             <>
