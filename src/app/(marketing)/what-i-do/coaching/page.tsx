@@ -2,29 +2,35 @@ import Image from "next/image";
 import Link from "next/link";
 import { formatGbp } from "@/lib/billing/plans";
 import { COACHING, COACHING_MONTHLY_PENCE } from "@/components/marketing/pricing/data";
+import { CoachingIconSvg } from "@/components/marketing/pricing/CoachingIcon";
 
-// Real copy from neverthrowinthetowel.com's One-to-One Coaching page,
-// ported over verbatim -- see the conversation this shipped from for source
-// screenshots. Two sentences had obvious typos in the source ("get your off
-// were", "been part of the community is") -- lightly cleaned up for
-// grammar/clarity only, no change in meaning or claims.
-const CONTACT_MAILTO = "mailto:a.hutton@ntitt.co.uk";
+// The intro is real copy from neverthrowinthetowel.com's One-to-One Coaching
+// page (two typos lightly cleaned up; "thousands of men" made gender-neutral as
+// "thousands of people", like the rest of the coaching copy). The
+// offer itself -- badge, tagline, what you get, price, apply CTA -- comes from
+// COACHING in pricing/data.ts, the same source as the /pricing coaching card,
+// so the two pages always describe the same service at the same price.
 
 export default function CoachingPage() {
   return (
     <main>
       <section className="bg-brand-background px-6 py-16 text-center text-brand-foreground">
-        <h1 className="text-3xl font-extrabold sm:text-4xl">One-to-One Coaching</h1>
+        <span className="inline-block bg-brand-accent px-3 py-1 text-[11px] font-extrabold uppercase tracking-[0.16em] text-brand-accent-foreground">
+          {COACHING.badge}
+        </span>
+        <h1 className="mt-5 text-3xl font-extrabold sm:text-4xl">{COACHING.title}</h1>
         <p className="mt-3 text-lg tracking-wide text-brand-foreground/90">&quot;You make the change&quot;</p>
+        <p className="mx-auto mt-4 max-w-2xl text-base font-semibold leading-relaxed text-brand-foreground/80">
+          {COACHING.tagline}
+        </p>
       </section>
 
       <section className="bg-background px-6 py-16 text-foreground">
         <div className="mx-auto grid max-w-4xl grid-cols-1 items-center gap-10 md:grid-cols-2">
           <div className="space-y-4 text-sm leading-relaxed text-foreground/80">
             <p>
-              Anthony has worked with thousands of men specifically from a 1-to-1 setting — from his work with the
-              Never Throw in the Towel Project and his work in the hair industry from 1-to-1 in the barber&apos;s
-              chair.
+              Anthony has worked with thousands of people specifically in a 1-to-1 setting — from his work with the
+              Never Throw in the Towel Project and his work in the hair industry, 1-to-1 in the barber&apos;s chair.
             </p>
             <p>
               The strapline of the Thrive Project is &quot;you make the change.&quot; Anthony is passionate about
@@ -58,27 +64,7 @@ export default function CoachingPage() {
         </div>
       </section>
 
-      <section className="bg-brand-background px-6 py-16 text-center text-brand-foreground">
-        <h2 className="text-3xl font-bold">Ready to make the change?</h2>
-        <p className="mx-auto mt-3 max-w-xl text-sm text-brand-foreground/70">
-          Book your first 1-to-1 session with Anthony today and take the first step towards lasting growth, clarity,
-          and confidence.
-        </p>
-        {/* Same constant as the /pricing coaching card, so the two never disagree. */}
-        <p className="mt-6 flex items-baseline justify-center gap-1.5">
-          <span className="text-4xl font-extrabold tracking-tight">{formatGbp(COACHING_MONTHLY_PENCE)}</span>
-          <span className="text-sm font-semibold text-brand-foreground/70">/ month</span>
-        </p>
-        <p className="mt-1 text-sm text-brand-foreground/70">{COACHING.priceNote}</p>
-        <a
-          href={CONTACT_MAILTO}
-          className="mt-6 inline-block bg-background px-6 py-3 font-extrabold uppercase tracking-wide text-foreground"
-        >
-          Contact Anthony Now
-        </a>
-      </section>
-
-      <section className="bg-background px-6 py-16 text-foreground">
+      <section className="bg-background px-6 pb-16 text-foreground">
         <div className="mx-auto grid max-w-4xl grid-cols-1 items-center gap-10 md:grid-cols-2">
           <div className="overflow-hidden">
             <Image
@@ -90,30 +76,46 @@ export default function CoachingPage() {
             />
           </div>
           <div>
-            <h2 className="text-xl font-bold">How it works</h2>
-            <div className="mt-4 space-y-4 text-sm leading-relaxed text-foreground/80">
-              <p>
-                The first step will be a meet-up in nature, in person with Anthony from 9am – 2pm, to establish
-                where we are and what we are wanting out of the coaching — to understand what changes are needed,
-                and what the issues are. This will be done as a walk and talk in nature — the reason for this is
-                that walking side by side in nature really lends itself to opening up more with conversation.
-              </p>
-              <p>
-                Then there will be some exercising with Anthony, followed by some breathwork and mindfulness
-                tactics, preparing us for the cold water immerse. Finally, we&apos;ll all sit down with a hot tea or
-                coffee and a bite to eat in the forest with Anthony to finalise the plan and approach going forward
-                for the 1-to-1 sessions.
-              </p>
-              <p>
-                Then, month by month, there will be weekly check-ins and 1-hour / 90-minute Zoom calls carrying out
-                the plans and goals put in place to make the change!
-              </p>
-            </div>
+            <h2 className="text-xl font-bold">What you get</h2>
+            <p className="mt-3 text-sm leading-relaxed text-foreground/80">{COACHING.blurb}</p>
+            <ul className="mt-6 space-y-5">
+              {COACHING.includes.map((item) => (
+                <li key={item.title} className="flex gap-4">
+                  <span
+                    className="flex h-11 w-11 shrink-0 items-center justify-center bg-brand-accent/10 text-brand-accent-deep"
+                    aria-hidden
+                  >
+                    <CoachingIconSvg icon={item.icon} />
+                  </span>
+                  <div>
+                    <p className="font-extrabold leading-snug tracking-tight">{item.title}</p>
+                    <p className="mt-1 text-sm leading-relaxed text-foreground/80">{item.blurb}</p>
+                  </div>
+                </li>
+              ))}
+            </ul>
           </div>
         </div>
       </section>
 
-      <section className="bg-background px-6 pb-16 text-center">
+      <section className="bg-brand-background px-6 py-16 text-center text-brand-foreground">
+        <h2 className="mx-auto max-w-2xl text-3xl font-bold">{COACHING.closingHeadline}</h2>
+        <p className="mx-auto mt-3 max-w-xl text-sm text-brand-foreground/70">{COACHING.closingNote}</p>
+        {/* Same constant as the /pricing coaching card, so the two never disagree. */}
+        <p className="mt-6 flex items-baseline justify-center gap-1.5">
+          <span className="text-4xl font-extrabold tracking-tight">{formatGbp(COACHING_MONTHLY_PENCE)}</span>
+          <span className="text-sm font-semibold text-brand-foreground/70">/ month</span>
+        </p>
+        <p className="mt-1 text-sm text-brand-foreground/70">{COACHING.priceNote}</p>
+        <a
+          href={COACHING.applyHref}
+          className="mt-6 inline-flex min-h-[52px] items-center justify-center bg-brand-accent px-6 py-3 text-sm font-extrabold uppercase tracking-wide text-brand-accent-foreground transition-colors hover:bg-brand-accent-deep"
+        >
+          {COACHING.applyCta} →
+        </a>
+      </section>
+
+      <section className="bg-background px-6 py-16 text-center">
         <Link href="/#testimonials" className="text-sm font-medium text-brand-accent underline">
           Read what people are saying
         </Link>

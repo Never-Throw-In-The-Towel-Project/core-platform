@@ -10,7 +10,7 @@ const OFFERINGS: { title: string; blurb: string; image: string; href: string; im
   },
   {
     title: "One-to-One Coaching",
-    blurb: "You make the change -- structured, personal coaching starting with a day in nature.",
+    blurb: "You make the change -- private sessions every month, WhatsApp access to Anthony between them.",
     image: "/site/founder-speaking.jpg",
     href: "/what-i-do/coaching",
     // Portrait of the speaker -- keep the head in the wide card crop.
