@@ -13,7 +13,7 @@ import { listResumeItems, type ResumeItem } from "@/lib/content/resumeQueries";
 import { listTopicsWithCounts } from "@/lib/content/topicQueries";
 import { listStagesWithCounts } from "@/lib/content/stageQueries";
 import { STAGE_META, isContentStage } from "@/lib/content/stageConfig";
-import { groupByBodyPart } from "@/lib/content/bodyParts";
+import { physicalFitnessRows } from "@/lib/content/bodyParts";
 import { ContentCard } from "@/components/content/ContentCard";
 import { Shelf } from "@/components/content/Shelf";
 import { ResumeShelf } from "@/components/content/ResumeShelf";
@@ -194,13 +194,14 @@ export default async function ContentLibraryPage({
   const filtered = Boolean(q || category || filter || activeTopic || stage);
   // Same rule as the fetch above: a lone category renders as left-to-right
   // carousels (Anthony: browse each category like a shelf on the "All" view).
-  // Physical Fitness splits into one carousel per body part (from each video's
+  // Physical Fitness leads with a "Home workouts" carousel (videos classified
+  // home in the Studio), then one carousel per body part (from each video's
   // tags, src/lib/content/bodyParts.ts); the smaller categories are one carousel.
   const categoryCarousel = isVideoCategory(category) && !q && !filter && !activeTopic && !stage;
   const carouselRows = !categoryCarousel
     ? []
     : category === "physical_fitness"
-      ? groupByBodyPart(items).map((r) => ({ key: r.key, title: r.label, items: r.items }))
+      ? physicalFitnessRows(items).map((r) => ({ key: r.key, title: r.label, items: r.items }))
       : items.length > 0
         ? [{ key: "all", title: "Every video", items }]
         : [];
