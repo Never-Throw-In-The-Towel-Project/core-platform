@@ -64,7 +64,11 @@ export default async function CompanyLayout({ children }: { children: React.Reac
         </div>
         <WorkspaceNav />
       </header>
-      <div className="flex-1">{children}</div>
+      {/* Bottom clearance on phones for the floating "Get support" pill below
+          (fixed bottom-right, ~48px + its offset + the home-indicator inset),
+          so the end of every page can scroll out from under it. On wider
+          screens the pill sits beside the centred content column instead. */}
+      <div className="flex-1 pb-[calc(5rem+env(safe-area-inset-bottom))] sm:pb-0">{children}</div>
       <AskForSupport helplineNumber={resolveHelplineNumber()} />
     </div>
   );

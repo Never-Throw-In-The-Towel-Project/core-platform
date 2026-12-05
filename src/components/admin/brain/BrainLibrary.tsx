@@ -231,7 +231,7 @@ export function BrainLibrary({
             : "No items match these filters."}
         </p>
       ) : (
-        <ul className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+        <ul className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
           {filtered.map((item) => (
             <BrainCard
               key={item.id}

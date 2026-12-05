@@ -35,7 +35,7 @@ export function AppHeader({
       <div className="h-1 w-full" style={{ background: skinColor }} aria-hidden />
       <div className="bg-brand-background text-brand-foreground">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-6 gap-y-2 px-5 py-3">
-          <Link href="/home" className="flex items-center gap-2.5">
+          <Link href="/home" className="flex items-center gap-2.5 pointer-coarse:-my-2 pointer-coarse:min-h-11">
             <BrandMark tone="onDark" size={26} />
             <span className="text-xs font-extrabold uppercase tracking-[0.13em]">
               <span className="hidden sm:inline">Never Throw In The Towel</span>

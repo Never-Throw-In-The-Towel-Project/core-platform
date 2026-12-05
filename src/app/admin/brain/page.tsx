@@ -104,7 +104,7 @@ export default async function BrainPage({
         description="The knowledge base the AI serves from. Upload or link content of any kind — videos, PDFs, images, external links — file it into folders, tag it, and publish. Search, filter and select many at once to organise fast."
       />
 
-      <div className="mt-8 grid gap-8 lg:grid-cols-[15rem_1fr]">
+      <div className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-[15rem_1fr]">
         {/* ---- Folder sidebar ---- */}
         <aside className="space-y-4">
           <nav aria-label="Folders" className="space-y-1">

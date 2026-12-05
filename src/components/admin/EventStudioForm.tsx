@@ -561,7 +561,11 @@ function EventPreviewCard({
             </div>
           )}
           <div className="p-4">
-            <p className="text-[11px] font-extrabold uppercase tracking-[0.14em] text-brand-accent-deep">
+            {/* The start time is seeded in the browser (SSR renders it empty --
+                see the values initializer), so this text legitimately differs
+                between the server HTML and the first client render, exactly
+                like the datetime inputs that already suppress the warning. */}
+            <p suppressHydrationWarning className="text-[11px] font-extrabold uppercase tracking-[0.14em] text-brand-accent-deep">
               {when ?? "Add a start time"}
             </p>
             <h3 className="mt-1.5 font-extrabold leading-tight tracking-tight">

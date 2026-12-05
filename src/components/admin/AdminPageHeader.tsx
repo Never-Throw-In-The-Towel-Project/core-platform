@@ -24,7 +24,9 @@ export function AdminPageHeader({
         {description ? <p className="mt-1.5 max-w-xl text-sm text-muted">{description}</p> : null}
       </div>
       {scope ? (
-        <div className="text-right">
+        // Right-aligned beside the title on wider screens; on a phone it wraps
+        // under the title, where left-aligned reads as part of the header.
+        <div className="sm:text-right">
           <p className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-muted">Scope</p>
           <p className="text-sm font-extrabold">{scope}</p>
         </div>

@@ -288,7 +288,7 @@ function TileVisual({ item, height }: { item: ContentItem; height: string }) {
           className="absolute inset-0 h-full w-full object-cover opacity-20 transition-opacity duration-300 group-hover:opacity-30"
         />
       )}
-      <h3 className="relative text-xl font-extrabold uppercase leading-[0.95] tracking-tight break-words sm:text-2xl">
+      <h3 className="relative text-xl font-extrabold uppercase leading-[0.95] tracking-tight sm:text-2xl">
         {item.title}
       </h3>
       <div className="relative mt-auto flex items-center justify-between pt-6">

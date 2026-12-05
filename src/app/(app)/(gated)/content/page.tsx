@@ -264,7 +264,7 @@ export default async function ContentLibraryPage({
                 name="q"
                 defaultValue={q}
                 placeholder="Search titles, topics, series…"
-                className="min-w-0 flex-1 border-2 border-brand-foreground bg-transparent px-4 py-3 text-brand-foreground placeholder:text-muted-on-ink"
+                className="w-0 min-w-0 flex-1 border-2 border-brand-foreground bg-transparent px-4 py-3 text-brand-foreground placeholder:text-muted-on-ink"
               />
               {category && <input type="hidden" name="category" value={category} />}
               <button
