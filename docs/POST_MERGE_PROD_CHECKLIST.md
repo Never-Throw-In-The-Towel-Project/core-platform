@@ -1,11 +1,12 @@
 # Post-merge production checklist — "merged ≠ live"
 
-Merging a PR and letting Vercel deploy ships the **code**. It does **not** apply
-database migrations, change Supabase **project** settings, or set new **env
-vars**. CI (`.github/workflows/ci.yml`) only *dry-runs* migrations against a
-throwaway Postgres — it never touches the live database. So a change can be
-green, merged, and deployed while still broken in production because a manual
-step was missed.
+Merging a PR and letting Vercel deploy ships the **code**, and the Supabase
+GitHub integration applies any **new migrations** to the live database (§1). A
+merge does **not** change Supabase **project** settings or set new **env vars**.
+CI (`.github/workflows/ci.yml`) only *dry-runs* migrations against a throwaway
+Postgres before merge. So a change can be green, merged, and deployed while still
+broken in production because a manual step was missed — or because the
+integration's deploy failed and nobody looked.
 
 Run through this after merging any PR whose "Production steps after merge"
 section is non-empty. Two real incidents this prevents:
@@ -21,7 +22,33 @@ section is non-empty. Two real incidents this prevents:
 
 ## 1 · Database migrations
 
-If the PR added files under `supabase/migrations/`:
+New files under `supabase/migrations/` are applied to production **automatically**
+when the PR merges to `main`: the Supabase GitHub integration ("Deploy to
+production") runs on the merge commit and reports as the **Supabase Preview**
+check. It applies only migrations production hasn't recorded yet, in filename
+order. It does **not** push `config.toml` auth settings (no `[remotes]` block is
+declared), and there are no Edge Functions or storage buckets in `config.toml`
+for it to deploy.
+
+**After every merge that adds a migration:**
+
+1. Open the merge commit on `main` and confirm **Supabase Preview** is green.
+   Its details link opens the project's branch logs if it isn't.
+2. Confirm the `/api/health` schema probe reads `ok` (§4).
+
+The integration validates the whole `config.toml` before deploying, and
+`[auth.hook.send_email]` reads `env(SEND_EMAIL_HOOK_SECRET)`. That must therefore
+be set as a Supabase **project secret** (Dashboard → Edge Functions → Secrets,
+or `npx supabase secrets set SEND_EMAIL_HOOK_SECRET=…`) with the same `v1,whsec_…`
+value the Auth hook uses and Vercel holds as `SUPABASE_AUTH_HOOK_SECRET`. (The
+names differ because Supabase project secrets can't start with `SUPABASE_`.) If
+it's missing, the check fails with "Invalid hook config" and **no migration is
+applied**.
+
+### Fallback: applying migrations by hand
+
+Only if the **Supabase Preview** check failed (fix its cause too), or to apply
+something outside a merge:
 
 ```bash
 npx supabase link --project-ref <prod-project-ref>   # once
@@ -55,12 +82,12 @@ PR changed seed data, apply it separately (`psql "$DB_URL" -f supabase/seed.sql`
 or paste into Studio → SQL Editor). No CLI? Paste each new migration file into
 Studio → SQL Editor in filename order. See `docs/DEPLOYMENT.md` for detail.
 
-> If `supabase/config.toml` uses `env(...)` for an Auth SMTP/hook secret you
-> don't have exported locally, the CLI may refuse *any* remote command with an
-> "Invalid hook config" validation error. `db push` never pushes `config.toml`
-> (that's `supabase config push`), so for a migration-only push it's safe to
-> temporarily disable that hook block in a throwaway clone to get past the
-> check.
+> The CLI validates `config.toml` before any remote command, so export
+> `SEND_EMAIL_HOOK_SECRET` (the `v1,whsec_…` value) locally first or it fails
+> with "Invalid hook config". `db push` never pushes `config.toml`. **Never run
+> `supabase config push` against production**: `config.toml` is local-dev config
+> (`site_url` is `http://localhost:3000`) and would overwrite the live Auth
+> settings.
 
 **Verify:** Table Editor shows the new tables with **RLS enabled**, or the
 `/api/health` schema probe reads `ok` (below).
@@ -68,13 +95,15 @@ Studio → SQL Editor in filename order. See `docs/DEPLOYMENT.md` for detail.
 ## 2 · Supabase project settings (not in `config.toml`)
 
 `supabase/config.toml` configures **local dev only**. Anything it declares that
-lives on the hosted project must be set in the Dashboard (or `supabase config
-push`). Most common:
+lives on the hosted project must be set in the Dashboard — never with `supabase
+config push`, which would overwrite live Auth settings with local-dev values.
+Most common:
 
 - **Auth Send Email hook** (branded auth mail): Dashboard → **Authentication →
   Hooks → Send Email** → enable, URI `https://<prod-domain>/api/auth/send-email`,
   generate the `v1,whsec_…` secret. Then set that exact secret as
-  `SUPABASE_AUTH_HOOK_SECRET` on Vercel (step 3). Full steps: `docs/SMTP_SETUP.md`.
+  `SUPABASE_AUTH_HOOK_SECRET` on Vercel (step 3) **and** as the Supabase project
+  secret `SEND_EMAIL_HOOK_SECRET` (§1). Full steps: `docs/SMTP_SETUP.md`.
 - Exposed schemas, storage bucket policies, auth providers, redirect URLs.
 
 ## 3 · Environment variables
@@ -103,7 +132,7 @@ Confirm in the response:
 - `config.criticalOk: true` — every launch-critical env group is set (any gap is
   named under `config.groups[].missing`, values never shown).
 - `schema.ok: true` — every recent migration is applied (`schema.missing[]` names
-  the table + the migration id that hasn't been `db push`-ed).
+  the table + the migration id that hasn't reached production).
 
 If either is false, the code is live but a step above was missed — fix it before
 telling users the feature is ready.
