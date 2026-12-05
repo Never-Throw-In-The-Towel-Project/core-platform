@@ -87,16 +87,18 @@ sender_name = "Never Throw In The Towel"
 # mails render from the SAME branded layout as the rest of the app and come from
 # the same Brevo sender. Enable it on the live project (Auth -> Hooks -> Send
 # Email) with this URI + secret; see docs/SMTP_SETUP.md.
-# The secret must also exist as a Supabase PROJECT SECRET of the same name: the
-# GitHub integration validates this whole file before it deploys migrations to
-# production on each merge to main, and an unset secret fails that validation
-# ("Invalid hook config"), so no migration is applied. See
+# `secrets` reads SEND_EMAIL_HOOK_SECRET: the same "v1,whsec_..." value the app
+# reads as SUPABASE_AUTH_HOOK_SECRET, under a different name because Supabase
+# project secrets may not start with "SUPABASE_". It must exist as a Supabase
+# PROJECT SECRET: the GitHub integration validates this whole file before it
+# deploys migrations to production on each merge to main, and an unset secret
+# fails that validation ("Invalid hook config"), so no migration is applied. See
 # docs/POST_MERGE_PROD_CHECKLIST.md §1. Never `supabase config push` this file to
 # production -- it is local-dev config (site_url is localhost).
 [auth.hook.send_email]
 enabled = true
 uri = "https://neverthrowinthetowel.uk/api/auth/send-email"
-secrets = "env(SUPABASE_AUTH_HOOK_SECRET)"
+secrets = "env(SEND_EMAIL_HOOK_SECRET)"
 
 # The 5 templates below are now the SMTP FALLBACK only (used only if the hook is
 # disabled). The live branded copy is code: src/lib/auth/authEmailContent.ts.

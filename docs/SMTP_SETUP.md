@@ -61,9 +61,10 @@ Set the **same** `v1,whsec_…` value as `SUPABASE_AUTH_HOOK_SECRET` on the Verc
 project (Production + Preview) and redeploy. The endpoint rejects any request it
 can't verify with this secret, so the hook won't work until both sides match.
 
-Also set it as a Supabase **project secret** under the same name (Dashboard →
-Edge Functions → Secrets, or `npx supabase secrets set
-SUPABASE_AUTH_HOOK_SECRET=…`). The Supabase GitHub integration validates
+Also set the same value as a Supabase **project secret** named
+`SEND_EMAIL_HOOK_SECRET` (Dashboard → Edge Functions → Secrets, or `npx supabase
+secrets set SEND_EMAIL_HOOK_SECRET=…`). It's a different name because Supabase
+project secrets can't start with `SUPABASE_`; `config.toml` reads that name. The Supabase GitHub integration validates
 `config.toml` before deploying migrations on each merge to `main`, and fails
 ("Invalid hook config") without it. See `docs/POST_MERGE_PROD_CHECKLIST.md` §1.
 If you ever rotate the secret, update all three places.

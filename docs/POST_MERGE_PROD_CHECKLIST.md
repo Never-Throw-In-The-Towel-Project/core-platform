@@ -37,11 +37,13 @@ for it to deploy.
 2. Confirm the `/api/health` schema probe reads `ok` (§4).
 
 The integration validates the whole `config.toml` before deploying, and
-`[auth.hook.send_email]` reads `env(SUPABASE_AUTH_HOOK_SECRET)`. That secret must
-therefore be set as a Supabase **project secret** (Dashboard → Edge Functions →
-Secrets, or `npx supabase secrets set SUPABASE_AUTH_HOOK_SECRET=…`) with the
-same `v1,whsec_…` value the Auth hook and Vercel use. If it's missing, the check
-fails with "Invalid hook config" and **no migration is applied**.
+`[auth.hook.send_email]` reads `env(SEND_EMAIL_HOOK_SECRET)`. That must therefore
+be set as a Supabase **project secret** (Dashboard → Edge Functions → Secrets,
+or `npx supabase secrets set SEND_EMAIL_HOOK_SECRET=…`) with the same `v1,whsec_…`
+value the Auth hook uses and Vercel holds as `SUPABASE_AUTH_HOOK_SECRET`. (The
+names differ because Supabase project secrets can't start with `SUPABASE_`.) If
+it's missing, the check fails with "Invalid hook config" and **no migration is
+applied**.
 
 ### Fallback: applying migrations by hand
 
@@ -81,7 +83,7 @@ or paste into Studio → SQL Editor). No CLI? Paste each new migration file into
 Studio → SQL Editor in filename order. See `docs/DEPLOYMENT.md` for detail.
 
 > The CLI validates `config.toml` before any remote command, so export
-> `SUPABASE_AUTH_HOOK_SECRET` (the `v1,whsec_…` value) locally first or it fails
+> `SEND_EMAIL_HOOK_SECRET` (the `v1,whsec_…` value) locally first or it fails
 > with "Invalid hook config". `db push` never pushes `config.toml`. **Never run
 > `supabase config push` against production**: `config.toml` is local-dev config
 > (`site_url` is `http://localhost:3000`) and would overwrite the live Auth
@@ -100,8 +102,8 @@ Most common:
 - **Auth Send Email hook** (branded auth mail): Dashboard → **Authentication →
   Hooks → Send Email** → enable, URI `https://<prod-domain>/api/auth/send-email`,
   generate the `v1,whsec_…` secret. Then set that exact secret as
-  `SUPABASE_AUTH_HOOK_SECRET` on Vercel (step 3) **and** as a Supabase project
-  secret (§1). Full steps: `docs/SMTP_SETUP.md`.
+  `SUPABASE_AUTH_HOOK_SECRET` on Vercel (step 3) **and** as the Supabase project
+  secret `SEND_EMAIL_HOOK_SECRET` (§1). Full steps: `docs/SMTP_SETUP.md`.
 - Exposed schemas, storage bucket policies, auth providers, redirect URLs.
 
 ## 3 · Environment variables
