@@ -188,7 +188,7 @@ function PricingBand() {
           </div>
           <Link
             href="/pricing"
-            className="shrink-0 text-sm font-extrabold uppercase tracking-wide text-brand-accent-deep underline-offset-4 hover:underline"
+            className="inline-flex pointer-coarse:min-h-11 shrink-0 items-center text-sm font-extrabold uppercase tracking-wide text-brand-accent-deep underline-offset-4 hover:underline"
           >
             See full pricing →
           </Link>
@@ -200,7 +200,7 @@ function PricingBand() {
             <p className="text-xs font-extrabold uppercase tracking-[0.2em] text-brand-accent-deep">For you</p>
             <p className="mt-2 text-xl font-extrabold tracking-tight">NTITT Pro</p>
             <p className="mt-5 flex items-baseline gap-1.5">
-              <span className="text-5xl font-extrabold tracking-tight">{formatGbp(PRO_MONTHLY_PENCE)}</span>
+              <span className="text-4xl font-extrabold tracking-tight sm:text-5xl">{formatGbp(PRO_MONTHLY_PENCE)}</span>
               <span className="text-sm font-semibold text-muted">/ month</span>
             </p>
             <p className="mt-2 flex-1 text-sm leading-relaxed text-muted">
@@ -216,7 +216,7 @@ function PricingBand() {
               </Link>
               <Link
                 href="/pricing#individuals"
-                className="text-sm font-extrabold uppercase tracking-wide text-foreground underline-offset-4 hover:underline"
+                className="inline-flex pointer-coarse:min-h-11 items-center justify-center text-sm font-extrabold uppercase tracking-wide text-foreground underline-offset-4 hover:underline"
               >
                 Compare plans →
               </Link>
@@ -229,7 +229,7 @@ function PricingBand() {
               For your workplace
             </p>
             <p className="mt-2 text-xl font-extrabold tracking-tight">Workplace licence</p>
-            <p className="mt-5 text-5xl font-extrabold tracking-tight">Per employee</p>
+            <p className="mt-5 text-4xl font-extrabold tracking-tight sm:text-5xl">Per employee</p>
             <p className="mt-2 flex-1 text-sm leading-relaxed text-muted-on-ink-2">
               Quoted for the size of your team, billed monthly or annually by invoice or card. Your people get full
               access, free.
@@ -243,7 +243,7 @@ function PricingBand() {
               </a>
               <Link
                 href="/pricing#workplaces"
-                className="text-sm font-extrabold uppercase tracking-wide text-brand-accent-light underline-offset-4 hover:underline"
+                className="inline-flex pointer-coarse:min-h-11 items-center justify-center text-sm font-extrabold uppercase tracking-wide text-brand-accent-light underline-offset-4 hover:underline"
               >
                 How it works →
               </Link>
@@ -285,7 +285,7 @@ function ProofAndStory() {
               </Link>
               <Link
                 href="/podcast"
-                className="text-sm font-extrabold uppercase tracking-wide text-brand-accent-deep underline-offset-4 hover:underline"
+                className="inline-flex pointer-coarse:min-h-11 items-center justify-center text-sm font-extrabold uppercase tracking-wide text-brand-accent-deep underline-offset-4 hover:underline"
               >
                 Listen to the podcast →
               </Link>
@@ -304,7 +304,7 @@ function ProofAndStory() {
           </div>
         </div>
 
-        <div className="mt-16 border-t border-rule-hairline pt-14 sm:mt-20">
+        <div id="testimonials" className="mt-16 scroll-mt-20 border-t border-rule-hairline pt-14 sm:mt-20">
           <Eyebrow>What people say</Eyebrow>
           <h2 className="mt-4 text-2xl font-extrabold tracking-tight sm:text-3xl">In their words.</h2>
           <div className="mt-8 grid grid-cols-1 gap-5 md:grid-cols-3">

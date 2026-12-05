@@ -26,7 +26,7 @@ export default async function EditNoticePage({ params }: { params: Promise<{ id:
   if (!notice) notFound();
 
   return (
-    <main className="mx-auto max-w-5xl px-6 py-10">
+    <main className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
       <Link
         href="/admin/notices"
         className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-brand-accent-deep hover:underline"

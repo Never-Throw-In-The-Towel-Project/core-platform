@@ -49,10 +49,13 @@ export function EventRosterList({
         const pending = pendingId === b.id;
         const confirming = confirmingId === b.id;
         return (
-          <li key={b.id} className="flex items-center gap-3 py-2 text-sm">
+          // flex-wrap + an 8rem floor on the name column (phones only): a row's
+          // controls drop to their own right-aligned line instead of crushing
+          // the name to nothing (or overflowing) on a narrow screen.
+          <li key={b.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 text-sm sm:flex-nowrap">
             <span className="w-5 shrink-0 text-right text-[11px] font-semibold text-muted">{i + 1}</span>
             {showContact ? (
-              <span className="min-w-0 flex-1">
+              <span className="min-w-0 flex-[1_1_8rem] sm:flex-1">
                 <span className="block truncate font-semibold">{bookingName(b)}</span>
                 {!b.user_id && b.guest_email && (
                   <span className="block truncate text-[11px] text-muted">{b.guest_email}</span>
@@ -61,7 +64,7 @@ export function EventRosterList({
                   <span className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[12px]">
                     <a
                       href={telUrl(b.contact_phone)}
-                      className="tabular-nums text-foreground/80 underline-offset-2 hover:underline"
+                      className="-my-2 py-2 tabular-nums text-foreground/80 underline-offset-2 hover:underline"
                     >
                       {b.contact_phone_display}
                     </a>
@@ -70,7 +73,7 @@ export function EventRosterList({
                       target="_blank"
                       rel="noopener noreferrer"
                       aria-label={`WhatsApp ${bookingName(b)}`}
-                      className="font-extrabold uppercase tracking-wide text-brand-accent-deep hover:underline"
+                      className="-my-2 py-2 font-extrabold uppercase tracking-wide text-brand-accent-deep hover:underline"
                     >
                       WhatsApp ↗
                     </a>
@@ -82,24 +85,26 @@ export function EventRosterList({
                 )}
               </span>
             ) : (
-              <span className="min-w-0 flex-1 truncate font-semibold">{bookingName(b)}</span>
+              <span className="min-w-0 flex-[1_1_8rem] truncate font-semibold sm:flex-1">{bookingName(b)}</span>
             )}
             {b.user_id || showContact ? (
               <span className="shrink-0 text-[10px] font-extrabold uppercase tracking-wide text-muted">
                 {b.user_id ? "Member" : "Guest"}
               </span>
             ) : (
-              <span className="shrink-0 truncate text-[11px] text-muted">{b.guest_email ?? "Guest"}</span>
+              <span className="min-w-0 max-w-full truncate text-[11px] text-muted sm:max-w-none sm:shrink-0">
+                {b.guest_email ?? "Guest"}
+              </span>
             )}
 
             {manageable && (
-              <span className="flex shrink-0 items-center gap-1">
+              <span className="ml-auto flex shrink-0 items-center gap-1">
                 {onPromote && (
                   <button
                     type="button"
                     onClick={() => onPromote(b.id)}
                     disabled={pending}
-                    className="inline-flex min-h-[32px] items-center px-2 text-[11px] font-extrabold uppercase tracking-wide text-brand-accent-deep hover:underline disabled:opacity-40"
+                    className="inline-flex min-h-[32px] pointer-coarse:min-h-10 items-center px-2 text-[11px] font-extrabold uppercase tracking-wide text-brand-accent-deep hover:underline disabled:opacity-40"
                   >
                     {pending ? "…" : "Promote"}
                   </button>
@@ -114,7 +119,7 @@ export function EventRosterList({
                           onRemove(b.id);
                         }}
                         disabled={pending}
-                        className="inline-flex min-h-[32px] items-center px-2 text-[11px] font-extrabold uppercase tracking-wide text-brand-accent-deep hover:underline disabled:opacity-40"
+                        className="inline-flex min-h-[32px] pointer-coarse:min-h-10 items-center px-2 text-[11px] font-extrabold uppercase tracking-wide text-brand-accent-deep hover:underline disabled:opacity-40"
                       >
                         {pending ? "…" : "Confirm"}
                       </button>
@@ -122,7 +127,7 @@ export function EventRosterList({
                         type="button"
                         onClick={() => setConfirmingId(null)}
                         disabled={pending}
-                        className="inline-flex min-h-[32px] items-center px-2 text-[11px] font-semibold uppercase tracking-wide text-muted hover:text-foreground disabled:opacity-40"
+                        className="inline-flex min-h-[32px] pointer-coarse:min-h-10 items-center px-2 text-[11px] font-semibold uppercase tracking-wide text-muted hover:text-foreground disabled:opacity-40"
                       >
                         Keep
                       </button>
@@ -132,7 +137,7 @@ export function EventRosterList({
                       type="button"
                       onClick={() => setConfirmingId(b.id)}
                       disabled={pending}
-                      className="inline-flex min-h-[32px] items-center px-2 text-[11px] font-semibold uppercase tracking-wide text-muted hover:text-foreground disabled:opacity-40"
+                      className="inline-flex min-h-[32px] pointer-coarse:min-h-10 items-center px-2 text-[11px] font-semibold uppercase tracking-wide text-muted hover:text-foreground disabled:opacity-40"
                     >
                       Remove
                     </button>

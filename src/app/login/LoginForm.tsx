@@ -42,6 +42,10 @@ function MagicLinkForm({ next, onUsePassword }: { next?: string; onUsePassword: 
           name="email"
           type="email"
           required
+          autoComplete="email"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
           className="mt-1 w-full border border-rule-border bg-transparent px-3 py-2.5"
         />
       </label>
@@ -49,11 +53,11 @@ function MagicLinkForm({ next, onUsePassword }: { next?: string; onUsePassword: 
       <button
         type="submit"
         disabled={isPending}
-        className="bg-brand-accent px-4 py-2.5 text-sm font-extrabold uppercase tracking-wide text-brand-accent-foreground disabled:opacity-50"
+        className="pointer-coarse:min-h-11 bg-brand-accent px-4 py-2.5 text-sm font-extrabold uppercase tracking-wide text-brand-accent-foreground disabled:opacity-50"
       >
         {isPending ? "Sending…" : "Send sign-in link"}
       </button>
-      <button type="button" onClick={onUsePassword} className="text-sm text-muted underline hover:text-foreground">
+      <button type="button" onClick={onUsePassword} className="pointer-coarse:min-h-10 text-sm text-muted underline hover:text-foreground">
         Sign in with a password instead
       </button>
     </form>
@@ -72,6 +76,10 @@ function PasswordForm({ next, onUseMagicLink }: { next?: string; onUseMagicLink:
           name="email"
           type="email"
           required
+          autoComplete="email"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
           className="mt-1 w-full border border-rule-border bg-transparent px-3 py-2.5"
         />
       </label>
@@ -81,6 +89,7 @@ function PasswordForm({ next, onUseMagicLink }: { next?: string; onUseMagicLink:
           name="password"
           type="password"
           required
+          autoComplete="current-password"
           className="mt-1 w-full border border-rule-border bg-transparent px-3 py-2.5"
         />
       </label>
@@ -88,14 +97,14 @@ function PasswordForm({ next, onUseMagicLink }: { next?: string; onUseMagicLink:
       <button
         type="submit"
         disabled={isPending}
-        className="bg-brand-accent px-4 py-2.5 text-sm font-extrabold uppercase tracking-wide text-brand-accent-foreground disabled:opacity-50"
+        className="pointer-coarse:min-h-11 bg-brand-accent px-4 py-2.5 text-sm font-extrabold uppercase tracking-wide text-brand-accent-foreground disabled:opacity-50"
       >
         {isPending ? "Signing in…" : "Sign in"}
       </button>
-      <button type="button" onClick={onUseMagicLink} className="text-sm text-muted underline hover:text-foreground">
+      <button type="button" onClick={onUseMagicLink} className="pointer-coarse:min-h-10 text-sm text-muted underline hover:text-foreground">
         Use a sign-in link instead
       </button>
-      <Link href="/forgot-password" className="text-sm text-muted underline hover:text-foreground">
+      <Link href="/forgot-password" className="flex pointer-coarse:min-h-10 items-center text-sm text-muted underline hover:text-foreground sm:block">
         Forgot your password?
       </Link>
     </form>

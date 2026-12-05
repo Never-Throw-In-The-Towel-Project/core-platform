@@ -42,7 +42,7 @@ export default function ErrorBoundary({
         </p>
         <p className="mt-3 text-sm opacity-80">
           If this is urgent right now, please call{" "}
-          <span className="font-semibold">116 123 (Samaritans, free, 24/7)</span>.
+          <a href="tel:116123" className="font-semibold underline underline-offset-2">116 123 (Samaritans, free, 24/7)</a>.
         </p>
         <button
           type="button"

@@ -13,7 +13,7 @@ export const metadata = { title: "Why NTITT" };
 export default function WelcomePage() {
   return (
     <main className="mx-auto max-w-2xl px-6 py-10">
-      <Link href="/home" className="text-sm text-muted hover:text-foreground">
+      <Link href="/home" className="-my-3 inline-block py-3 text-sm text-muted hover:text-foreground">
         ← Today
       </Link>
 

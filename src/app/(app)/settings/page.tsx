@@ -156,7 +156,7 @@ export default async function SettingsPage({
           </p>
           <a
             href="/api/account/export"
-            className="mt-3 inline-block border border-rule-border px-3 py-1.5 text-xs font-semibold hover:bg-foreground/[0.03]"
+            className="mt-3 inline-flex pointer-coarse:min-h-10 items-center border border-rule-border px-3 py-1.5 text-xs font-semibold hover:bg-foreground/[0.03]"
           >
             Download my data
           </a>

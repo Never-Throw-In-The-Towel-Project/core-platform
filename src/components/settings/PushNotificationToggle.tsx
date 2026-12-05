@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState, useSyncExternalStore, useTransition } from "react";
 import { unsubscribeFromPush } from "@/lib/actions/pushSubscription";
 import { enablePushSubscription, isPushSupported } from "@/lib/notifications/pushClient";
 
@@ -9,7 +9,13 @@ export function PushNotificationToggle({ initiallySubscribed }: { initiallySubsc
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
-  const supported = isPushSupported();
+  // Browser capability, read hydration-safely: the server (and the first client
+  // render) can't know it, so they agree on `null` ("not known yet") and the
+  // real answer applies right after hydration. Calling isPushSupported() during
+  // render made the server say "unsupported" while the browser rendered the
+  // toggle -- a hydration mismatch that forced React to re-render the whole
+  // settings subtree on every visit.
+  const supported = useSyncExternalStore(subscribeNever, isPushSupported, () => null);
 
   function handleEnable() {
     setError(null);
@@ -40,7 +46,7 @@ export function PushNotificationToggle({ initiallySubscribed }: { initiallySubsc
     });
   }
 
-  if (!supported) {
+  if (supported === false) {
     return (
       <div className="border border-rule-hairline p-4 text-sm text-muted">
         Push notifications aren&apos;t supported in this browser.
@@ -59,9 +65,9 @@ export function PushNotificationToggle({ initiallySubscribed }: { initiallySubsc
         </div>
         <button
           type="button"
-          disabled={isPending}
+          disabled={isPending || supported === null}
           onClick={subscribed ? handleDisable : handleEnable}
-          className="shrink-0 border border-rule-border px-3 py-1.5 text-xs font-semibold disabled:opacity-50"
+          className="pointer-coarse:min-h-11 shrink-0 border border-rule-border px-3 py-1.5 text-xs font-semibold disabled:opacity-50"
         >
           {isPending ? "…" : subscribed ? "Enabled ✓" : "Enable"}
         </button>
@@ -69,4 +75,10 @@ export function PushNotificationToggle({ initiallySubscribed }: { initiallySubsc
       {error && <p className="mt-2 text-xs text-brand-accent-deep">{error}</p>}
     </div>
   );
+}
+
+// Push support doesn't change while the page is open, so there's nothing to
+// subscribe to.
+function subscribeNever() {
+  return () => {};
 }

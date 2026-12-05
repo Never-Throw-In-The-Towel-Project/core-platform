@@ -50,7 +50,7 @@ export default async function CompaniesPage() {
   }
 
   return (
-    <main className="mx-auto max-w-3xl px-6 py-10">
+    <main className="mx-auto max-w-3xl px-4 py-10 sm:px-6">
       <AdminPageHeader
         title="Companies"
         description="Stand up a branded partner portal and invite its HR admin — no DNS or engineering needed."
@@ -78,7 +78,7 @@ export default async function CompaniesPage() {
                     aria-hidden
                   />
                   <div className="min-w-0 flex-1">
-                    <p className="font-semibold leading-tight">{c.name}</p>
+                    <p className="font-semibold leading-tight [overflow-wrap:anywhere]">{c.name}</p>
                     <p className="mt-0.5 truncate text-xs text-muted">
                       {c.slug}.{ROOT_DOMAIN}
                     </p>
@@ -88,7 +88,7 @@ export default async function CompaniesPage() {
                   </div>
                   <Link
                     href={`/admin/companies/${c.id}`}
-                    className="shrink-0 text-xs font-semibold text-brand-accent-deep hover:underline"
+                    className="-m-2 shrink-0 p-2 text-xs font-semibold text-brand-accent-deep hover:underline"
                   >
                     Edit
                   </Link>
@@ -99,8 +99,9 @@ export default async function CompaniesPage() {
         )}
       </section>
 
-      <details className="mt-10">
-        <summary className="cursor-pointer text-sm font-semibold">Add staff to an existing company</summary>
+      {/* mt-12 + the summary's -my-2 nets the old mt-10; the py-2 is a taller tap target. */}
+      <details className="mt-12">
+        <summary className="-my-2 cursor-pointer py-2 text-sm font-semibold">Add staff to an existing company</summary>
         <p className="mt-2 text-xs text-muted">
           Invite additional people (any role) into a company that already exists.
         </p>

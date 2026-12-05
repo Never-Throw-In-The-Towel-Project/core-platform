@@ -27,7 +27,7 @@ export function CalendarChannelSelect({
           const opt = options.find((o) => o.value === e.target.value);
           if (opt) router.push(opt.href);
         }}
-        className="border border-rule-border bg-transparent px-2 py-1 text-xs font-semibold"
+        className="max-w-[12rem] border border-rule-border bg-transparent px-2 py-1 text-xs font-semibold pointer-coarse:min-h-10 sm:max-w-none"
       >
         {options.map((o) => (
           <option key={o.value} value={o.value}>

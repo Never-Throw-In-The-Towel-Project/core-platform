@@ -23,7 +23,7 @@ export function DisplayNameForm({ currentName }: { currentName: string }) {
       <button
         type="submit"
         disabled={isPending}
-        className="border border-rule-border px-3 py-1.5 text-xs font-bold uppercase tracking-wide disabled:opacity-50"
+        className="pointer-coarse:min-h-10 border border-rule-border px-3 py-1.5 text-xs font-bold uppercase tracking-wide disabled:opacity-50"
       >
         {isPending ? "Saving…" : "Save"}
       </button>

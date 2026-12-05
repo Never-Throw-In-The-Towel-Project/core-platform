@@ -16,9 +16,9 @@ export function ChallengeAdminTile({ view, todayIso }: { view: AdminChallengeVie
   return (
     <div className="border border-rule-border p-5">
       <div className="flex items-start justify-between gap-4">
-        <div>
+        <div className="min-w-0">
           <p className="text-xs font-semibold uppercase tracking-wide text-muted">Active step challenge</p>
-          <p className="mt-1 text-lg font-extrabold">{challenge.title}</p>
+          <p className="mt-1 text-lg font-extrabold [overflow-wrap:anywhere]">{challenge.title}</p>
         </div>
         <span className="shrink-0 text-xs text-muted">{daysLeft} days left</span>
       </div>

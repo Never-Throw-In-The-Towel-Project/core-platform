@@ -20,11 +20,11 @@ export function CompanySlot({
   return (
     <div className="flex bg-brand-background text-brand-foreground">
       <div className="w-1 shrink-0" style={{ background: skinColor }} aria-hidden />
-      <div className="px-5 py-4">
+      <div className="min-w-0 px-5 py-4">
         <p className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-muted-on-ink">
           From {companyName}
         </p>
-        <p className="mt-1.5 text-sm leading-relaxed text-brand-foreground/90">{message}</p>
+        <p className="mt-1.5 text-sm leading-relaxed break-words text-brand-foreground/90">{message}</p>
       </div>
     </div>
   );

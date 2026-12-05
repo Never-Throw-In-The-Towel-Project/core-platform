@@ -37,7 +37,7 @@ export default async function MorningRoutinePage() {
     <div data-surface="ink" className="min-h-full bg-background text-foreground">
     <main className="mx-auto max-w-xl px-6 py-12">
       <div className="mb-6 flex items-center justify-between text-sm">
-        <Link href="/home" className="text-muted hover:text-foreground">
+        <Link href="/home" className="-my-3 inline-flex min-h-11 items-center text-muted hover:text-foreground">
           ← Morning Routine
         </Link>
         <span className="text-muted">Day {activeDayCount}</span>

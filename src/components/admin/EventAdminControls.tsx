@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { setEventPublished, setEventCancelled, deleteEvent } from "@/lib/actions/events";
 import { initialRoutineState } from "@/lib/actions/routineState";
 
-const BTN = "border px-4 py-2 text-xs font-extrabold uppercase tracking-wide transition-colors disabled:opacity-50";
+const BTN = "border px-4 py-2 pointer-coarse:py-3 text-xs font-extrabold uppercase tracking-wide transition-colors disabled:opacity-50";
 
 /** Publish / cancel / delete controls for one event. Used by both the ntitt_admin
  *  Studio and the HR Workspace; `backHref` is where a successful delete returns.
@@ -103,7 +103,7 @@ export function EventAdminControls({
             if (e.target === e.currentTarget) setConfirmOpen(false);
           }}
         >
-          <div className="w-full max-w-sm border-2 border-foreground bg-background p-6">
+          <div className="max-h-[calc(100dvh-2rem)] w-full max-w-sm overflow-y-auto border-2 border-foreground bg-background p-6">
             <h3 id="delete-event-title" className="text-lg font-extrabold tracking-tight">
               Delete this event?
             </h3>
@@ -114,12 +114,12 @@ export function EventAdminControls({
                 : ""}
               . This can’t be undone.
             </p>
-            <div className="mt-5 flex justify-end gap-3">
+            <div className="mt-5 flex flex-wrap justify-end gap-3">
               <button
                 type="button"
                 autoFocus
                 onClick={() => setConfirmOpen(false)}
-                className="border border-rule-border px-4 py-2 text-xs font-extrabold uppercase tracking-wide hover:bg-foreground/[0.04]"
+                className="border border-rule-border px-4 py-2 pointer-coarse:py-3 text-xs font-extrabold uppercase tracking-wide hover:bg-foreground/[0.04]"
               >
                 Keep it
               </button>
@@ -127,7 +127,7 @@ export function EventAdminControls({
                 type="button"
                 onClick={confirmDelete}
                 disabled={delPending}
-                className="bg-brand-accent px-4 py-2 text-xs font-extrabold uppercase tracking-wide text-brand-accent-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
+                className="bg-brand-accent px-4 py-2 pointer-coarse:py-3 text-xs font-extrabold uppercase tracking-wide text-brand-accent-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
               >
                 {delPending ? "Deleting…" : "Delete event"}
               </button>

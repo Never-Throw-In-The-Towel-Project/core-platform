@@ -5,8 +5,9 @@ import { useState, type ReactNode } from "react";
 /**
  * Makes a calendar card draggable — carries the content item's id so a
  * CalendarDropZone can move it on drop. Native HTML5 drag (mouse/trackpad); the
- * per-card day <select> / date picker remain the keyboard- and touch-accessible
- * way to move an item, so this is a pure enhancement.
+ * per-card day <select> (Week) and the chip's Move date picker (Month) are the
+ * keyboard- and touch-accessible ways to move an item, so this is a pure
+ * enhancement.
  */
 export function CalendarDraggable({ itemId, children }: { itemId: string; children: ReactNode }) {
   const [dragging, setDragging] = useState(false);

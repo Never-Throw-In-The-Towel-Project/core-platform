@@ -47,7 +47,9 @@ function WizardFields({ defaultPrimaryColor }: { defaultPrimaryColor: string }) 
 
       <div className="block text-sm">
         Portal address
-        <div className="mt-1 flex items-center border border-rule-border">
+        {/* Phones stack the long root-domain suffix under the slug: side by side
+            it alone is ~200px and would crush (or overflow) the input. */}
+        <div className="mt-1 flex flex-col border border-rule-border sm:flex-row sm:items-center">
           <input
             name="slug"
             type="text"
@@ -59,16 +61,19 @@ function WizardFields({ defaultPrimaryColor }: { defaultPrimaryColor: string }) 
               setSlug(slugify(e.target.value));
               setSlugEdited(true);
             }}
-            className="w-full bg-transparent px-3 py-2"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            className="w-full min-w-0 bg-transparent px-3 py-2"
             aria-label="Portal subdomain"
           />
-          <span className="whitespace-nowrap px-3 text-sm text-muted">.{ROOT_DOMAIN}</span>
+          <span className="px-3 pb-2 text-sm text-muted [overflow-wrap:anywhere] sm:whitespace-nowrap sm:pb-0">.{ROOT_DOMAIN}</span>
         </div>
         <span className="mt-1 block text-xs text-muted">
           {effectiveSlug ? (
             <>
               Portal will be live at{" "}
-              <code className="font-semibold text-foreground">
+              <code className="font-semibold text-foreground [overflow-wrap:anywhere]">
                 {effectiveSlug}.{ROOT_DOMAIN}
               </code>
             </>
@@ -83,11 +88,11 @@ function WizardFields({ defaultPrimaryColor }: { defaultPrimaryColor: string }) 
         <div className="flex flex-col gap-3 sm:flex-row">
           <label className="block flex-1 text-sm">
             Name
-            <input name="hrName" type="text" required maxLength={80} className="mt-1 w-full border border-rule-border bg-transparent px-3 py-2" />
+            <input name="hrName" type="text" required maxLength={80} autoCapitalize="words" className="mt-1 w-full border border-rule-border bg-transparent px-3 py-2" />
           </label>
           <label className="block flex-1 text-sm">
             Email
-            <input name="hrEmail" type="email" required className="mt-1 w-full border border-rule-border bg-transparent px-3 py-2" />
+            <input name="hrEmail" type="email" required autoCapitalize="none" spellCheck={false} className="mt-1 w-full border border-rule-border bg-transparent px-3 py-2" />
           </label>
         </div>
         <p className="text-xs text-muted">They&apos;ll get an email invite to set a password and land in their Workspace.</p>
@@ -100,12 +105,12 @@ function WizardFields({ defaultPrimaryColor }: { defaultPrimaryColor: string }) 
         <div className="mt-3 space-y-3">
           <label className="block text-sm">
             Name
-            <input name="supportContactName" type="text" maxLength={120} className="mt-1 w-full border border-rule-border bg-transparent px-3 py-2" />
+            <input name="supportContactName" type="text" maxLength={120} autoCapitalize="words" className="mt-1 w-full border border-rule-border bg-transparent px-3 py-2" />
           </label>
           <div className="flex flex-col gap-3 sm:flex-row">
             <label className="block flex-1 text-sm">
               Email
-              <input name="supportContactEmail" type="email" className="mt-1 w-full border border-rule-border bg-transparent px-3 py-2" />
+              <input name="supportContactEmail" type="email" autoCapitalize="none" spellCheck={false} className="mt-1 w-full border border-rule-border bg-transparent px-3 py-2" />
             </label>
             <label className="block flex-1 text-sm">
               Phone
@@ -148,7 +153,7 @@ export function NewCompanyWizard({ defaultPrimaryColor }: { defaultPrimaryColor:
       <button
         type="submit"
         disabled={isPending}
-        className="bg-brand-accent px-4 py-2 text-sm font-extrabold uppercase tracking-wide text-brand-accent-foreground disabled:opacity-50"
+        className="w-full bg-brand-accent px-4 py-2 pointer-coarse:py-3 text-sm font-extrabold uppercase tracking-wide text-brand-accent-foreground disabled:opacity-50 sm:w-auto"
       >
         {isPending ? "Creating…" : "Create company & invite HR"}
       </button>

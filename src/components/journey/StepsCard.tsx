@@ -30,7 +30,7 @@ export function StepsCard({ week }: { week: StepDay[] }) {
 
   return (
     <section className="border border-rule-border p-4">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-2">
         <h2 className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-muted">Daily steps</h2>
         <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted">Private to you</span>
       </div>
@@ -44,6 +44,8 @@ export function StepsCard({ week }: { week: StepDay[] }) {
           name="steps"
           inputMode="numeric"
           pattern="[0-9]*"
+          autoComplete="off"
+          enterKeyHint="done"
           placeholder="Today’s steps"
           value={value}
           onChange={(e) => setValue(e.target.value.replace(/[^0-9]/g, ""))}
@@ -52,7 +54,7 @@ export function StepsCard({ week }: { week: StepDay[] }) {
         <button
           type="submit"
           disabled={pending}
-          className="bg-brand-accent px-4 py-2 text-sm font-extrabold uppercase tracking-wide text-brand-accent-foreground disabled:opacity-50"
+          className="pointer-coarse:min-h-11 bg-brand-accent px-4 py-2 text-sm font-extrabold uppercase tracking-wide text-brand-accent-foreground disabled:opacity-50"
         >
           {pending ? "…" : "Log"}
         </button>

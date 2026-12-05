@@ -40,7 +40,7 @@ export default async function AdminChallengesPage() {
   }
 
   return (
-    <main className="mx-auto max-w-3xl px-6 py-10">
+    <main className="mx-auto max-w-3xl px-4 py-10 sm:px-6">
       <AdminPageHeader
         title="Challenges"
         description="Create a guided programme, then open it to sequence its days from the content library."

@@ -79,7 +79,7 @@ export default async function WinsBoardPage() {
                 badge lives and Share posts one here. */}
             <Link
               href="/journey"
-              className="mt-4 inline-block text-[11px] font-extrabold uppercase tracking-[0.16em] text-brand-accent-light-2 transition-opacity hover:opacity-80"
+              className="mt-1 inline-flex min-h-10 items-center text-[11px] font-extrabold uppercase tracking-[0.16em] text-brand-accent-light-2 transition-opacity hover:opacity-80 lg:mt-4 lg:min-h-0"
             >
               Your Trophy Room →
             </Link>

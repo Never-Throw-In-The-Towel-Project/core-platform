@@ -39,20 +39,20 @@ export function StatTile({
 }) {
   const inner = (
     <>
-      <p className={`text-3xl font-extrabold tabular-nums ${accent ? "text-brand-accent-deep" : ""}`}>{value}</p>
-      <p className="mt-1 text-[10px] font-extrabold uppercase tracking-[0.14em] text-muted">{label}</p>
+      <p className={`text-2xl font-extrabold tabular-nums sm:text-3xl ${accent ? "text-brand-accent-deep" : ""}`}>{value}</p>
+      <p className="mt-1 text-[10px] font-extrabold uppercase tracking-[0.14em] text-muted [overflow-wrap:anywhere]">{label}</p>
       {hint ? <p className="mt-1 text-xs text-muted">{hint}</p> : null}
     </>
   );
   return href ? (
     <Link
       href={href}
-      className="block border border-rule-border p-4 transition-colors hover:border-brand-accent hover:bg-foreground/[0.03]"
+      className="block min-w-0 border border-rule-border p-3 transition-colors sm:p-4 hover:border-brand-accent hover:bg-foreground/[0.03]"
     >
       {inner}
     </Link>
   ) : (
-    <div className="border border-rule-border p-4">{inner}</div>
+    <div className="min-w-0 border border-rule-border p-3 sm:p-4">{inner}</div>
   );
 }
 

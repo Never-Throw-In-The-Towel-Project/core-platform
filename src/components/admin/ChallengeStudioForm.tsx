@@ -67,11 +67,11 @@ export function ChallengeStudioForm() {
       </div>
 
       <label className="flex items-center gap-2 text-sm font-semibold">
-        <input type="checkbox" name="publish" value="true" className="h-4 w-4" />
+        <input type="checkbox" name="publish" value="true" className="h-4 w-4 shrink-0" />
         Publish now (leave unchecked to keep it a draft while you add days)
       </label>
 
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         <button
           type="submit"
           disabled={isPending}

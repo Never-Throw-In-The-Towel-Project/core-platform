@@ -19,12 +19,12 @@ export default function GlobalError({
 }) {
   return (
     <html lang="en">
-      <body className="flex min-h-screen items-center justify-center bg-background px-6 text-center text-foreground">
+      <body className="flex min-h-dvh items-center justify-center bg-background px-6 text-center text-foreground">
         <div className="max-w-sm">
           <h1 className="text-3xl font-extrabold uppercase">Something went wrong</h1>
           <p className="mt-3 text-sm opacity-80">
             That&apos;s on us, not you. Try reloading -- if it keeps happening and this is urgent
-            right now, please call 116 123 (Samaritans, free, 24/7).
+            right now, please call <a href="tel:116123" className="underline">116 123 (Samaritans, free, 24/7)</a>.
           </p>
           <button
             type="button"

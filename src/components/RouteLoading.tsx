@@ -11,7 +11,7 @@
 export function RouteLoading() {
   return (
     <main
-      className="flex min-h-[60vh] items-center justify-center px-6"
+      className="flex min-h-[60svh] items-center justify-center px-6"
       aria-busy="true"
       aria-live="polite"
     >

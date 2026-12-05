@@ -120,7 +120,7 @@ export default async function ContentCalendarPage({
   const channelLabel = channelOptions.find((o) => o.value === channel)?.label ?? "All channels";
 
   return (
-    <main className="mx-auto max-w-7xl px-6 py-10">
+    <main className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
       <AdminPageHeader
         title="Calendar"
         description={
@@ -192,7 +192,7 @@ function ViewTab({ href, label, active }: { href: string; label: string; active:
     <Link
       href={href}
       aria-current={active ? "page" : undefined}
-      className={`-mb-px border-b-2 px-4 py-2 text-xs font-extrabold uppercase tracking-[0.14em] transition-colors ${
+      className={`-mb-px border-b-2 px-4 py-2 text-xs font-extrabold uppercase tracking-[0.14em] transition-colors pointer-coarse:py-3 ${
         active ? "border-brand-accent text-foreground" : "border-transparent text-muted hover:text-foreground"
       }`}
     >
@@ -350,7 +350,7 @@ function MonthView({
   return (
     <>
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <NavLink href={calendarHref("month", channel, monthParam(prev.year, prev.monthIndex))} label="‹ Prev" />
           <h2 className="text-sm font-extrabold tracking-tight">{monthTitle(year, monthIndex)}</h2>
           <NavLink href={calendarHref("month", channel, monthParam(next.year, next.monthIndex))} label="Next ›" />
@@ -394,9 +394,10 @@ function MonthView({
 
       {/* Weekday header row. The 7-column month grid scrolls horizontally on
           narrow screens (min-w) so cells keep a usable width instead of crushing
-          to ~49px — same approach as the Week board. */}
+          to ~49px — same approach as the Week board. On touch the cells are a
+          little wider still, so a chip's full-size Move and × fit on one row. */}
       <div className="mt-4 overflow-x-auto">
-      <div className="grid min-w-[44rem] grid-cols-7 border-l border-t border-rule-hairline">
+      <div className="grid min-w-[44rem] grid-cols-7 pointer-coarse:min-w-[52rem] border-l border-t border-rule-hairline">
         {WEEKDAY_HEADERS.map((d) => (
           <div
             key={d}
@@ -433,8 +434,13 @@ function MonthView({
                 {cellItems.map((item) => (
                   <li key={item.id}>
                     <CalendarDraggable itemId={item.id}>
+                      {/* One row on desktop (title · move · ×). On touch the
+                          title takes its own line and Move (filling the row) / ×
+                          sit beneath it at full tap size, since drag-and-drop
+                          doesn't work there and the cell is too narrow for all
+                          three inline. */}
                       <div
-                        className={`flex items-center gap-1 px-1 py-0.5 text-[10px] leading-tight ${
+                        className={`relative flex flex-wrap items-center gap-1 px-1 py-0.5 text-[10px] leading-tight pointer-coarse:gap-x-0 ${
                           item.is_published
                             ? "border border-rule-border text-foreground"
                             : "bg-brand-accent text-brand-accent-foreground"
@@ -443,11 +449,22 @@ function MonthView({
                         <Link
                           href={`/admin/content/${item.id}/edit`}
                           draggable={false}
-                          className="min-w-0 flex-1 truncate hover:underline"
+                          className="min-w-0 flex-1 truncate hover:underline pointer-coarse:basis-full pointer-coarse:py-1"
                         >
                           {item.title}
                         </Link>
-                        <ScheduleControl itemId={item.id} scheduledFor={item.scheduled_for} mode="clear" />
+                        <ScheduleControl
+                          itemId={item.id}
+                          itemTitle={item.title}
+                          scheduledFor={item.scheduled_for}
+                          mode="move"
+                        />
+                        <ScheduleControl
+                          itemId={item.id}
+                          itemTitle={item.title}
+                          scheduledFor={item.scheduled_for}
+                          mode="clear"
+                        />
                       </div>
                     </CalendarDraggable>
                   </li>
@@ -519,7 +536,7 @@ function EditLink({ id }: { id: string }) {
   return (
     <Link
       href={`/admin/content/${id}/edit`}
-      className="shrink-0 border border-rule-border px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-[0.12em] text-muted hover:text-foreground"
+      className="shrink-0 border border-rule-border px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-[0.12em] text-muted hover:text-foreground pointer-coarse:py-3"
     >
       Edit
     </Link>
@@ -530,7 +547,7 @@ function NavLink({ href, label }: { href: string; label: string }) {
   return (
     <Link
       href={href}
-      className="border border-rule-border px-3 py-2 text-[10px] font-extrabold uppercase tracking-[0.12em] text-muted hover:text-foreground"
+      className="border border-rule-border px-3 py-2 text-[10px] font-extrabold uppercase tracking-[0.12em] text-muted hover:text-foreground pointer-coarse:py-3"
     >
       {label}
     </Link>
@@ -588,7 +605,7 @@ function AddComposer({
         </div>
         <Link
           href={backHref}
-          className="shrink-0 px-2 py-1 text-[11px] font-extrabold uppercase tracking-[0.14em] text-muted hover:text-foreground"
+          className="shrink-0 px-2 py-1 text-[11px] font-extrabold uppercase tracking-[0.14em] text-muted hover:text-foreground pointer-coarse:py-3"
         >
           Cancel
         </Link>

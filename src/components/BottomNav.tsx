@@ -27,7 +27,11 @@ export function BottomNav() {
             href={tab.href}
             aria-current={isActive ? "page" : undefined}
             className={
-              "flex-1 border-t-[3px] px-2 py-3 text-center " +
+              // min-w-0 + px-0.5: at 320px each of the five tabs is 64px wide,
+              // and px-2 left 48px for "TRAINING" (~60px at 11px extrabold), so
+              // labels ran into each other. min-h-12 gives a comfortable 48px
+              // thumb target.
+              "flex min-h-12 min-w-0 flex-1 items-center justify-center border-t-[3px] px-0.5 py-3 text-center " +
               (isActive
                 ? "border-brand-accent-vivid text-foreground"
                 : "border-rule-hairline text-muted hover:text-foreground")

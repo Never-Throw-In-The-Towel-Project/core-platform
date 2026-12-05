@@ -51,6 +51,7 @@ export default function PopUpBarbershopPage() {
               alt="Pop-up barbershop in the workplace"
               width={1200}
               height={900}
+              sizes="(min-width: 768px) 428px, 100vw"
               className="h-full w-full object-cover"
             />
           </div>
@@ -92,6 +93,7 @@ export default function PopUpBarbershopPage() {
               alt="Anthony Hutton delivering a keynote"
               width={1200}
               height={1486}
+              sizes="(min-width: 768px) 428px, 100vw"
               className="h-full w-full object-cover object-top"
             />
           </div>
@@ -135,7 +137,7 @@ export default function PopUpBarbershopPage() {
       </section>
 
       <section className="bg-background px-6 pb-16 text-center">
-        <Link href="/#testimonials" className="text-sm font-medium text-brand-accent underline">
+        <Link href="/#testimonials" className="inline-flex pointer-coarse:min-h-11 items-center text-sm font-medium text-brand-accent underline">
           Read what people are saying
         </Link>
       </section>

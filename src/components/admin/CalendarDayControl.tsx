@@ -37,7 +37,7 @@ export function CalendarDayControl({ itemId, day }: { itemId: string; day: numbe
         defaultValue={day == null ? "" : String(day)}
         disabled={pending}
         onChange={() => formRef.current?.requestSubmit()}
-        className="w-full border border-rule-border bg-transparent px-2 py-1.5 text-[11px] font-extrabold uppercase tracking-[0.12em] text-muted hover:text-foreground disabled:opacity-50"
+        className="w-full border border-rule-border bg-transparent px-2 py-1.5 text-[11px] font-extrabold uppercase tracking-[0.12em] text-muted hover:text-foreground disabled:opacity-50 pointer-coarse:min-h-10"
       >
         {DAYS.map((d) => (
           <option key={d.value} value={d.value}>

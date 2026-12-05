@@ -75,7 +75,7 @@ export function PeriodicReviewForm({
           <p className="text-xs font-semibold tracking-wide uppercase opacity-90">
             Day {periodLabel} · Unlocked today
           </p>
-          <h1 className="mt-2 text-3xl font-extrabold uppercase">
+          <h1 className="mt-2 text-2xl font-extrabold uppercase sm:text-3xl">
             Congratulations. You&apos;ve completed your first {periodLabel} days.
           </h1>
           <p className="mt-4 opacity-90">
@@ -134,7 +134,7 @@ export function PeriodicReviewForm({
                   name={`win_${n}`}
                   type="text"
                   placeholder="Add a win"
-                  className="flex-1 bg-transparent py-2.5 text-sm outline-none placeholder:text-muted"
+                  className="min-w-0 flex-1 bg-transparent py-2.5 text-sm outline-none placeholder:text-muted"
                 />
               </div>
             ))}
@@ -161,7 +161,7 @@ export function PeriodicReviewForm({
                   )}
                 </span>
                 <div className="flex items-center gap-2">
-                  <div className="flex flex-1 gap-1">
+                  <div className="flex flex-1 gap-0.5 sm:gap-1">
                     {RATING_SCALE.map((n) => (
                       <button
                         key={n}
@@ -175,7 +175,7 @@ export function PeriodicReviewForm({
                       />
                     ))}
                   </div>
-                  <span className="w-6 shrink-0 text-right text-sm font-semibold">
+                  <span className="w-5 shrink-0 text-right text-sm font-semibold sm:w-6">
                     {ratings[dimension.key] ?? "–"}
                   </span>
                 </div>
@@ -201,6 +201,7 @@ export function PeriodicReviewForm({
               <input
                 name="commitmentSignedName"
                 type="text"
+                autoComplete="name"
                 required
                 className="mt-1 w-full border-b border-rule-border bg-transparent py-2.5"
               />

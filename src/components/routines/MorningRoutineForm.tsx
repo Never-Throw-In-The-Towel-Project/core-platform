@@ -40,7 +40,7 @@ export function MorningRoutineForm({ initial = EMPTY }: { initial?: MorningIniti
 
       <fieldset>
         <legend className="mb-2 text-sm font-medium">How did I sleep?</legend>
-        <div className="flex flex-wrap gap-2">
+        <div className="grid grid-cols-5 gap-2 sm:flex sm:flex-wrap">
           {SLEEP_SCALE.map((n) => (
             <label key={n}>
               <input
@@ -52,7 +52,7 @@ export function MorningRoutineForm({ initial = EMPTY }: { initial?: MorningIniti
                 className="peer sr-only"
                 required
               />
-              <span className="flex h-9 w-9 cursor-pointer items-center justify-center border border-rule-border text-sm peer-checked:bg-brand-accent peer-checked:text-brand-accent-foreground">
+              <span className="flex h-11 w-full cursor-pointer items-center justify-center border border-rule-border text-sm sm:w-11 lg:h-9 lg:w-9 peer-checked:bg-brand-accent peer-checked:text-brand-accent-foreground">
                 {n}
               </span>
             </label>
@@ -72,7 +72,7 @@ export function MorningRoutineForm({ initial = EMPTY }: { initial?: MorningIniti
           { name: "breathwork", label: "Breathwork", checked: initial.breathwork },
           { name: "coldDip", label: "Cold dip or shower", checked: initial.coldDip },
         ].map((item) => (
-          <label key={item.name} className="flex items-center gap-2">
+          <label key={item.name} className="flex pointer-coarse:min-h-11 items-center gap-2">
             <input type="checkbox" name={item.name} value="true" defaultChecked={item.checked} />
             {item.label}
           </label>

@@ -54,7 +54,7 @@ export function SignupForm({ next }: { next?: string }) {
       {next && <input type="hidden" name="next" value={next} />}
       <label className="text-sm">
         Full name
-        <input name="fullName" type="text" required autoComplete="name" className={inputClass} />
+        <input name="fullName" type="text" required autoComplete="name" autoCapitalize="words" className={inputClass} />
       </label>
       <label className="text-sm">
         Date of birth
@@ -75,7 +75,16 @@ export function SignupForm({ next }: { next?: string }) {
       </label>
       <label className="text-sm">
         Email
-        <input name="email" type="email" required autoComplete="email" className={inputClass} />
+        <input
+          name="email"
+          type="email"
+          required
+          autoComplete="email"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          className={inputClass}
+        />
       </label>
       <label className="text-sm">
         Mobile number
@@ -119,11 +128,11 @@ export function SignupForm({ next }: { next?: string }) {
       <button
         type="submit"
         disabled={isPending}
-        className="bg-brand-accent px-4 py-2.5 text-sm font-extrabold uppercase tracking-wide text-brand-accent-foreground disabled:opacity-50"
+        className="pointer-coarse:min-h-11 bg-brand-accent px-4 py-2.5 text-sm font-extrabold uppercase tracking-wide text-brand-accent-foreground disabled:opacity-50"
       >
         {isPending ? "Creating account…" : "Create account"}
       </button>
-      <Link href="/login" className="text-center text-sm text-muted underline hover:text-foreground">
+      <Link href="/login" className="flex pointer-coarse:min-h-10 items-center justify-center text-center text-sm text-muted underline hover:text-foreground sm:block">
         Already have an account? Sign in
       </Link>
     </form>

@@ -78,7 +78,7 @@ function contentHref(next: {
 // Library's ink surface the outline resolves to the ink hairline and the label
 // to muted-on-ink (see the data-surface="ink" scope in globals.css).
 const PILL_BASE =
-  "block whitespace-nowrap border px-3 py-2.5 text-[11px] font-extrabold uppercase tracking-[0.14em] transition-colors sm:py-1.5";
+  "block whitespace-nowrap border px-3 py-1.5 pointer-coarse:py-3 text-[11px] font-extrabold uppercase tracking-[0.14em] transition-colors";
 const PILL_ACTIVE = "border-brand-accent bg-brand-accent text-brand-accent-foreground";
 const PILL_INACTIVE = "border-rule-border text-muted hover:border-foreground hover:text-foreground";
 
@@ -239,12 +239,12 @@ export default async function ContentLibraryPage({
       {/* Hero: identity + the live synced count on the left, search on the
           right. Collapses to a single column on mobile. */}
       <section className="border-b-2 border-brand-accent">
-        <div className="mx-auto grid max-w-6xl gap-8 px-6 py-14 lg:grid-cols-[1fr_auto] lg:items-end">
+        <div className="mx-auto grid max-w-6xl gap-8 px-6 py-10 sm:py-14 lg:grid-cols-[1fr_auto] lg:items-end">
           <div>
             <p className="text-[11px] font-extrabold uppercase tracking-[0.2em] text-brand-accent-light-2">
               Training
             </p>
-            <h1 className="mt-3 max-w-2xl text-5xl font-extrabold leading-[0.95] tracking-tight sm:text-6xl">
+            <h1 className="mt-3 max-w-2xl text-4xl font-extrabold leading-[0.95] tracking-tight sm:text-6xl">
               Every video, in the order you need it.
             </h1>
           </div>
@@ -264,7 +264,7 @@ export default async function ContentLibraryPage({
                 name="q"
                 defaultValue={q}
                 placeholder="Search titles, topics, series…"
-                className="min-w-0 flex-1 border-2 border-brand-foreground bg-transparent px-4 py-3 text-brand-foreground placeholder:text-muted-on-ink"
+                className="w-0 min-w-0 flex-1 border-2 border-brand-foreground bg-transparent px-4 py-3 text-brand-foreground placeholder:text-muted-on-ink"
               />
               {category && <input type="hidden" name="category" value={category} />}
               <button
@@ -484,7 +484,7 @@ export default async function ContentLibraryPage({
                       <p className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-brand-accent-light-2">
                         {String(i + 1).padStart(2, "0")}
                       </p>
-                      <p className="mt-2 font-extrabold leading-tight tracking-tight">{t.label}</p>
+                      <p className="mt-2 font-extrabold leading-tight tracking-tight break-words">{t.label}</p>
                       <p className="mt-1 text-xs text-muted">
                         {t.count} {t.count === 1 ? "piece" : "pieces"}
                       </p>
@@ -498,12 +498,14 @@ export default async function ContentLibraryPage({
 
         {/* All content grid. */}
         <div>
-          <div className="flex items-baseline justify-between gap-3">
-            <div>
+          {/* flex-wrap: at 320px the count + Clear would otherwise squeeze the
+              heading to ~70px and push its longest word past the edge. */}
+          <div className="flex flex-wrap items-baseline justify-between gap-3">
+            <div className="min-w-0">
               <p className="text-[11px] font-extrabold uppercase tracking-[0.18em] text-brand-accent-light-2">
                 {eyebrow}
               </p>
-              <h2 className="mt-1 text-2xl font-extrabold tracking-tight">{heading}</h2>
+              <h2 className="mt-1 text-2xl font-extrabold tracking-tight break-words">{heading}</h2>
               {stageBlurb && <p className="mt-1 text-sm text-muted">{stageBlurb}</p>}
             </div>
             <div className="flex shrink-0 items-baseline gap-4">
@@ -515,7 +517,7 @@ export default async function ContentLibraryPage({
                 </span>
               )}
               {filtered && (
-                <Link href="/content" className="text-xs font-extrabold uppercase tracking-wide text-brand-accent-light">
+                <Link href="/content" className="-my-3 py-3 text-xs font-extrabold uppercase tracking-wide text-brand-accent-light">
                   Clear
                 </Link>
               )}

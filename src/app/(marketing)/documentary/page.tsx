@@ -71,6 +71,7 @@ export default function DocumentaryPage() {
             alt="Anthony Hutton speaking on Never Throw In The Towel"
             width={1200}
             height={1486}
+            sizes="(min-width: 768px) 344px, 100vw"
             className="h-full w-full object-cover object-top"
           />
         </div>

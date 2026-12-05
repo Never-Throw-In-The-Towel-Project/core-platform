@@ -122,7 +122,7 @@ export function HabitCalendar({
       {/* Mark today */}
       <div className="flex flex-wrap items-center gap-3">
         {todayOutcome === "success" ? (
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <span className="inline-flex items-center gap-2 bg-success px-4 py-2.5 text-sm font-extrabold uppercase tracking-wide text-success-foreground">
               <Tick className="h-4 w-4" /> Today&rsquo;s in the bag
             </span>
@@ -130,7 +130,7 @@ export function HabitCalendar({
               type="button"
               onClick={() => submit(todayIso, "clear")}
               disabled={pending}
-              className="text-xs font-extrabold uppercase tracking-wide text-muted underline disabled:opacity-50"
+              className="-my-3 py-3 text-xs font-extrabold uppercase tracking-wide text-muted underline disabled:opacity-50"
             >
               Undo
             </button>
@@ -141,7 +141,7 @@ export function HabitCalendar({
               type="button"
               onClick={() => submit(todayIso, "success")}
               disabled={pending}
-              className="inline-flex items-center gap-2 bg-success px-5 py-2.5 text-sm font-extrabold uppercase tracking-wide text-success-foreground disabled:opacity-50"
+              className="inline-flex items-center gap-2 bg-success px-5 py-2.5 pointer-coarse:py-3 text-sm font-extrabold uppercase tracking-wide text-success-foreground disabled:opacity-50"
             >
               <Tick className="h-4 w-4" /> Mark today clean
             </button>
@@ -149,7 +149,7 @@ export function HabitCalendar({
               type="button"
               onClick={() => submit(todayIso, "slip")}
               disabled={pending}
-              className="text-xs font-extrabold uppercase tracking-wide text-muted underline disabled:opacity-50"
+              className="-my-3 py-3 text-xs font-extrabold uppercase tracking-wide text-muted underline disabled:opacity-50"
             >
               Had a slip today
             </button>
@@ -209,7 +209,7 @@ export function HabitCalendar({
 
       <div className={"mt-4 " + (pending ? "opacity-60 transition-opacity" : "")} aria-busy={pending}>
         {view === "week" ? (
-          <div className="grid grid-cols-7 gap-1.5">
+          <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
             {weekDates.map((iso) => (
               <DayCell
                 key={iso}
@@ -225,16 +225,16 @@ export function HabitCalendar({
           </div>
         ) : (
           <div>
-            <div className="grid grid-cols-7 gap-1.5">
+            <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
               {WEEKDAY_LABELS.map((d) => (
                 <div key={d} className="pb-1 text-center text-[10px] font-extrabold uppercase tracking-wide text-muted">
                   {d}
                 </div>
               ))}
             </div>
-            <div className="space-y-1.5">
+            <div className="space-y-1 sm:space-y-1.5">
               {monthWeeks.map((week, wi) => (
-                <div key={wi} className="grid grid-cols-7 gap-1.5">
+                <div key={wi} className="grid grid-cols-7 gap-1 sm:gap-1.5">
                   {week.map((c) => (
                     <DayCell
                       key={c.iso}
@@ -283,9 +283,11 @@ function DayCell({
     (isToday ? "border-foreground" : "border-rule-hairline");
 
   const stateLabel = outcome === "success" ? "clean" : outcome === "slip" ? "a slip" : "not marked";
+  // The lg tick steps down below sm: a week cell is only ~31px wide at 320px,
+  // and a 28px tick would spill over its 2px border.
   const mark =
     outcome === "success" ? (
-      <Tick className={size === "lg" ? "h-7 w-7 text-success" : "h-5 w-5 text-success"} />
+      <Tick className={size === "lg" ? "h-6 w-6 text-success sm:h-7 sm:w-7" : "h-5 w-5 text-success"} />
     ) : outcome === "slip" ? (
       <span className={"bg-muted/50 " + (size === "lg" ? "h-1.5 w-5" : "h-1 w-3.5")} aria-hidden />
     ) : (

@@ -16,7 +16,9 @@ export function OptInToggle({ challengeId, optedIn }: { challengeId: string; opt
 
   return (
     <section className="border border-rule-border p-4">
-      <div className="flex items-center justify-between gap-4">
+      {/* Stacked on phones: side by side, the shrink-0 button left the copy a
+          ~100px column at 320px. */}
+      <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <p className="text-sm font-semibold">
             {optedIn ? "You're contributing your steps to the team total." : "You're not contributing right now."}
@@ -31,7 +33,7 @@ export function OptInToggle({ challengeId, optedIn }: { challengeId: string; opt
           <button
             type="submit"
             disabled={pending}
-            className="border border-rule-border px-4 py-2 text-xs font-extrabold uppercase tracking-wide disabled:opacity-50"
+            className="border border-rule-border px-4 py-2 pointer-coarse:py-3 text-xs font-extrabold uppercase tracking-wide disabled:opacity-50"
           >
             {pending ? "…" : optedIn ? "Opt out" : "Opt back in"}
           </button>

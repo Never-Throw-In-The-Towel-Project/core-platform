@@ -98,7 +98,7 @@ export function ChallengeDayImportForm({ challengeId }: { challengeId: string })
           </div>
         </details>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <button
             type="submit"
             disabled={isPending}
@@ -124,7 +124,7 @@ export function ChallengeDayImportForm({ challengeId }: { challengeId: string })
                     className="flex gap-2 border-b border-rule-hairline px-3 py-1.5 last:border-b-0"
                   >
                     <span className="shrink-0 font-extrabold tabular-nums text-muted">Row {e.line}</span>
-                    <span className="text-foreground">{e.message}</span>
+                    <span className="min-w-0 text-foreground [overflow-wrap:anywhere]">{e.message}</span>
                   </li>
                 ))}
               </ul>

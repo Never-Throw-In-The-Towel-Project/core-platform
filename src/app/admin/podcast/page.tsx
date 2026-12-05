@@ -67,7 +67,7 @@ export default async function PodcastGuestsPage() {
   }
 
   return (
-    <main className="mx-auto max-w-3xl px-6 py-10">
+    <main className="mx-auto max-w-3xl px-4 py-10 sm:px-6">
       <AdminPageHeader
         title="Podcast Guest Interest"
         description="Private list — never shown publicly. Reach out directly to follow up. Each person’s credit choice is what they agreed to when they opted in — honour it when producing and publishing."
@@ -79,8 +79,8 @@ export default async function PodcastGuestsPage() {
         <div className="mt-6 space-y-2">
           {guestsWithEmail.map((guest) => (
             <div key={guest.id} className="border border-rule-border p-4 text-sm">
-              <p className="font-semibold">{guest.displayName}</p>
-              <p className="text-muted">
+              <p className="font-semibold [overflow-wrap:anywhere]">{guest.displayName}</p>
+              <p className="text-muted [overflow-wrap:anywhere]">
                 {guest.company} · {guest.email ?? "no email on file"}
               </p>
               <p className="mt-1 text-xs text-muted">

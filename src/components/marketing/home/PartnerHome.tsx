@@ -44,7 +44,7 @@ export function PartnerHome({ company }: { company: Company }) {
             )}
           </div>
 
-          <h1 className="mt-8 text-[36px] font-extrabold leading-[1.02] tracking-tight sm:text-5xl">
+          <h1 className="mt-8 text-[36px] font-extrabold leading-[1.02] tracking-tight break-words sm:text-5xl">
             Welcome, {company.name} team.
           </h1>
           <p className="mt-3 text-sm font-extrabold uppercase tracking-[0.3em] text-brand-accent-light-2">
@@ -86,7 +86,7 @@ export function PartnerHome({ company }: { company: Company }) {
           </p>
           <Link
             href="/documentary"
-            className="mt-1 text-sm font-extrabold uppercase tracking-wide text-brand-accent-deep underline-offset-4 hover:underline"
+            className="mt-1 inline-flex pointer-coarse:min-h-11 items-center text-sm font-extrabold uppercase tracking-wide text-brand-accent-deep underline-offset-4 hover:underline"
           >
             Watch the documentary →
           </Link>

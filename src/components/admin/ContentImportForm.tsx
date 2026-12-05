@@ -76,7 +76,7 @@ export function ContentImportForm() {
           <p className="mt-1 text-xs text-muted">If a file is chosen, it’s used instead of the pasted text.</p>
         </div>
 
-        <label className="flex items-center gap-2 text-sm font-semibold">
+        <label className="flex items-center gap-2 text-sm font-semibold pointer-coarse:min-h-10">
           <input type="checkbox" name="defaultPublish" value="true" defaultChecked className="h-4 w-4" />
           Publish imported items now (rows with their own <code className="font-mono text-xs">publish</code> value win)
         </label>
@@ -109,7 +109,7 @@ export function ContentImportForm() {
           </div>
         </details>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3 sm:flex-nowrap">
           <button
             type="submit"
             disabled={isPending}
@@ -135,7 +135,7 @@ export function ContentImportForm() {
                     className="flex gap-2 border-b border-rule-hairline px-3 py-1.5 last:border-b-0"
                   >
                     <span className="shrink-0 font-extrabold tabular-nums text-muted">Row {e.line}</span>
-                    <span className="text-foreground">{e.message}</span>
+                    <span className="min-w-0 text-foreground [overflow-wrap:anywhere]">{e.message}</span>
                   </li>
                 ))}
               </ul>

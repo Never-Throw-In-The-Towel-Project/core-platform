@@ -41,8 +41,8 @@ export function ProPlans() {
         {/* Monthly (second on phones so the better-value plan leads) */}
         <div className="order-2 flex flex-col border border-rule-border bg-background p-7 sm:p-8 md:order-1">
           <p className="text-xs font-extrabold uppercase tracking-[0.2em] text-muted">Monthly</p>
-          <p className="mt-4 flex items-baseline gap-1.5">
-            <span className="text-5xl font-extrabold tracking-tight">{formatGbp(PRO_MONTHLY_PENCE)}</span>
+          <p className="mt-4 flex flex-wrap items-baseline gap-1.5">
+            <span className="text-4xl font-extrabold tracking-tight sm:text-5xl">{formatGbp(PRO_MONTHLY_PENCE)}</span>
             <span className="text-sm font-semibold text-muted">/ month</span>
           </p>
           <p className="mt-2 flex-1 text-sm text-muted">Billed monthly. Cancel any time.</p>
@@ -60,8 +60,10 @@ export function ProPlans() {
             Save {ANNUAL_DISCOUNT_PCT}%
           </span>
           <p className="text-xs font-extrabold uppercase tracking-[0.2em] text-muted-on-ink">Annual · Best value</p>
-          <p className="mt-4 flex items-baseline gap-1.5">
-            <span className="text-5xl font-extrabold tracking-tight">{formatGbp(PRO_ANNUAL_PENCE)}</span>
+          {/* Prices step down below sm: "£291.60 / year" at text-5xl is wider than
+              this card's ~212px content box on a 320px phone. */}
+          <p className="mt-4 flex flex-wrap items-baseline gap-1.5">
+            <span className="text-4xl font-extrabold tracking-tight sm:text-5xl">{formatGbp(PRO_ANNUAL_PENCE)}</span>
             <span className="text-sm font-semibold text-muted-on-ink-2">/ year</span>
           </p>
           <p className="mt-2 flex-1 text-sm text-muted-on-ink-2">

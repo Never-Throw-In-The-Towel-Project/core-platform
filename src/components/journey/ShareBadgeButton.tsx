@@ -20,7 +20,7 @@ export function ShareBadgeButton({ badgeKey, onDark = false }: { badgeKey: strin
       <button
         type="submit"
         disabled={pending}
-        className={`text-xs font-semibold underline-offset-2 hover:underline disabled:opacity-50 ${
+        className={`-my-3 py-3 text-xs font-semibold underline-offset-2 hover:underline disabled:opacity-50 ${
           onDark ? "text-brand-accent-light" : "text-brand-accent"
         }`}
       >

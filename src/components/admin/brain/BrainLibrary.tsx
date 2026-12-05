@@ -133,7 +133,7 @@ export function BrainLibrary({
             <select
               value={sort}
               onChange={(e) => setSort(e.target.value as BrainSort)}
-              className="border border-rule-border bg-transparent px-2 py-1.5 text-xs text-foreground"
+              className="border border-rule-border bg-transparent px-2 py-1.5 text-xs text-foreground pointer-coarse:min-h-10"
             >
               <option value="newest">Newest</option>
               <option value="oldest">Oldest</option>
@@ -170,7 +170,7 @@ export function BrainLibrary({
                 categories: e.target.value ? [e.target.value as (typeof VIDEO_CATEGORIES)[number]] : [],
               }))
             }
-            className="border border-rule-border bg-transparent px-2 py-1.5 text-xs text-foreground"
+            className="border border-rule-border bg-transparent px-2 py-1.5 text-xs text-foreground pointer-coarse:min-h-10"
             aria-label="Filter by theme"
           >
             <option value="">All themes</option>
@@ -187,7 +187,7 @@ export function BrainLibrary({
               const v = e.target.value;
               setFilter((f) => ({ ...f, day: v === "all" || v === "agnostic" ? v : Number(v) }));
             }}
-            className="border border-rule-border bg-transparent px-2 py-1.5 text-xs text-foreground"
+            className="border border-rule-border bg-transparent px-2 py-1.5 text-xs text-foreground pointer-coarse:min-h-10"
             aria-label="Filter by day"
           >
             <option value="all">Any day</option>
@@ -202,7 +202,7 @@ export function BrainLibrary({
             <button
               type="button"
               onClick={() => setFilter(EMPTY_FILTER)}
-              className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-brand-accent-deep hover:underline"
+              className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-brand-accent-deep hover:underline pointer-coarse:min-h-10"
             >
               Clear filters
             </button>
@@ -217,7 +217,7 @@ export function BrainLibrary({
           {filtered.length !== items.length ? ` of ${items.length}` : ""}
         </span>
         {filtered.length > 0 && (
-          <button type="button" onClick={toggleAllShown} className="font-semibold text-foreground hover:underline">
+          <button type="button" onClick={toggleAllShown} className="font-semibold text-foreground hover:underline pointer-coarse:min-h-10">
             {allShown ? "Deselect all" : "Select all shown"}
           </button>
         )}
@@ -231,7 +231,7 @@ export function BrainLibrary({
             : "No items match these filters."}
         </p>
       ) : (
-        <ul className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+        <ul className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
           {filtered.map((item) => (
             <BrainCard
               key={item.id}
@@ -255,7 +255,7 @@ export function BrainLibrary({
         <div className="mt-4 sm:sticky sm:bottom-4 sm:z-10">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-2 border-foreground bg-background p-3 shadow-[4px_4px_0_0_var(--color-foreground)]">
             <span className="text-sm font-extrabold">{selected.size} selected</span>
-            <button type="button" onClick={clear} className="text-[11px] font-bold uppercase tracking-[0.12em] text-muted hover:text-foreground">
+            <button type="button" onClick={clear} className="text-[11px] font-bold uppercase tracking-[0.12em] text-muted hover:text-foreground pointer-coarse:min-h-10">
               Clear
             </button>
 
@@ -273,7 +273,7 @@ export function BrainLibrary({
                     (n) => `Filed ${n} item${n === 1 ? "" : "s"}.`
                   )
                 }
-                className="border border-rule-border bg-transparent px-2 py-1 text-xs text-foreground disabled:opacity-50"
+                className="max-w-[12rem] border border-rule-border bg-transparent px-2 py-1 text-xs text-foreground disabled:opacity-50 pointer-coarse:min-h-10 sm:max-w-none"
               >
                 <option value="" disabled>
                   Choose…
@@ -306,7 +306,7 @@ export function BrainLibrary({
                     (n) => `Updated ${n}.`
                   )
                 }
-                className="border border-rule-border bg-transparent px-2 py-1 text-xs text-foreground disabled:opacity-50"
+                className="border border-rule-border bg-transparent px-2 py-1 text-xs text-foreground disabled:opacity-50 pointer-coarse:min-h-10"
               >
                 <option value="" disabled>
                   Set…
@@ -332,7 +332,7 @@ export function BrainLibrary({
                   }
                 }}
                 placeholder="add tag…"
-                className="w-24 border border-rule-border bg-transparent px-2 py-1 text-xs"
+                className="w-24 border border-rule-border bg-transparent px-2 py-1 text-xs pointer-coarse:min-h-10"
                 aria-label="Tag to add to selected"
               />
               <BarButton
@@ -351,7 +351,7 @@ export function BrainLibrary({
                   runBulk(() => bulkDeleteAction({ ids: ids() }), (n) => `Deleted ${n}.`);
                 }
               }}
-              className="ml-auto border border-brand-accent px-3 py-1 text-[11px] font-extrabold uppercase tracking-[0.12em] text-brand-accent-deep hover:bg-brand-accent hover:text-brand-accent-foreground disabled:opacity-50"
+              className="ml-auto border border-brand-accent px-3 py-1 text-[11px] font-extrabold uppercase tracking-[0.12em] text-brand-accent-deep hover:bg-brand-accent hover:text-brand-accent-foreground disabled:opacity-50 pointer-coarse:min-h-10"
             >
               Delete
             </button>
@@ -390,7 +390,7 @@ function Chip({ active, onClick, children }: { active: boolean; onClick: () => v
       type="button"
       onClick={onClick}
       aria-pressed={active}
-      className={`border px-2.5 py-1 text-[11px] font-extrabold uppercase tracking-[0.1em] transition-colors ${
+      className={`border px-2.5 py-1 text-[11px] font-extrabold uppercase tracking-[0.1em] transition-colors pointer-coarse:min-h-10 ${
         active
           ? "border-brand-accent bg-brand-accent text-brand-accent-foreground"
           : "border-rule-border text-muted hover:text-foreground"
@@ -418,7 +418,7 @@ function Segmented<T extends string>({
           type="button"
           onClick={() => onChange(o.value)}
           aria-pressed={value === o.value}
-          className={`px-2.5 py-1 text-[11px] font-extrabold uppercase tracking-[0.1em] transition-colors ${
+          className={`px-2.5 py-1 text-[11px] font-extrabold uppercase tracking-[0.1em] transition-colors pointer-coarse:min-h-10 ${
             value === o.value ? "bg-foreground text-background" : "text-muted hover:text-foreground"
           }`}
         >
@@ -435,7 +435,7 @@ function BarButton({ disabled, onClick, children }: { disabled?: boolean; onClic
       type="button"
       disabled={disabled}
       onClick={onClick}
-      className="border border-rule-border px-3 py-1 text-[11px] font-extrabold uppercase tracking-[0.12em] text-foreground hover:border-brand-accent disabled:opacity-50"
+      className="border border-rule-border px-3 py-1 text-[11px] font-extrabold uppercase tracking-[0.12em] text-foreground hover:border-brand-accent disabled:opacity-50 pointer-coarse:min-h-10"
     >
       {children}
     </button>
@@ -532,7 +532,7 @@ function BrainCard({
           </span>
           <Link
             href={`/admin/content/${item.id}/edit`}
-            className="shrink-0 border border-rule-border px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-[0.12em] text-muted hover:text-foreground"
+            className="shrink-0 border border-rule-border px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-[0.12em] text-muted hover:text-foreground pointer-coarse:py-3"
           >
             Edit
           </Link>

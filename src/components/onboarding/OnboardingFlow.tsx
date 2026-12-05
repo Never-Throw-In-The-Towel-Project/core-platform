@@ -189,7 +189,7 @@ function PasswordStep({ onContinue }: { onContinue: () => void }) {
               >
                 {isPending ? "Saving…" : "Set password"}
               </button>
-              <button type="button" onClick={onContinue} className="text-sm text-muted underline">
+              <button type="button" onClick={onContinue} className="pointer-coarse:min-h-10 text-sm text-muted underline">
                 Skip for now
               </button>
             </div>
@@ -312,7 +312,7 @@ function PushPromptCard() {
           type="button"
           onClick={enable}
           disabled={status === "enabling"}
-          className="mt-3 border border-rule-border px-4 py-2 text-sm font-semibold disabled:opacity-50"
+          className="mt-3 pointer-coarse:min-h-11 border border-rule-border px-4 py-2 text-sm font-semibold disabled:opacity-50"
         >
           {status === "enabling" ? "Enabling…" : "Enable reminders"}
         </button>
@@ -334,8 +334,8 @@ function TimeField({
   defaultValue: string;
 }) {
   return (
-    <div className="flex items-center justify-between border-b border-rule-hairline pb-4">
-      <div>
+    <div className="flex items-center justify-between gap-4 border-b border-rule-hairline pb-4">
+      <div className="min-w-0">
         <p className="text-sm font-semibold">{label}</p>
         <p className="text-xs text-muted">{hint}</p>
       </div>
@@ -344,7 +344,7 @@ function TimeField({
         type="time"
         required
         defaultValue={defaultValue}
-        className="border border-rule-border bg-transparent px-3 py-2 text-sm font-semibold"
+        className="shrink-0 border border-rule-border bg-transparent px-3 py-2 text-sm font-semibold"
       />
     </div>
   );

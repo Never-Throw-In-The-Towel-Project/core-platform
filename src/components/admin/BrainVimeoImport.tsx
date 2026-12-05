@@ -245,7 +245,7 @@ export function BrainVimeoImport({ folderId, folderName }: { folderId?: string; 
                 type="button"
                 onClick={() => load(1, query, false)}
                 disabled={loading}
-                className="border border-rule-border px-4 py-2 text-sm font-semibold transition-colors hover:border-brand-accent disabled:opacity-50"
+                className="border border-rule-border px-4 py-2 text-sm font-semibold transition-colors hover:border-brand-accent disabled:opacity-50 pointer-coarse:min-h-10"
               >
                 {loading && state.kind !== "ready" ? "Loading…" : state.kind === "ready" ? "Refresh" : "Load my Vimeo library"}
               </button>
@@ -265,7 +265,7 @@ export function BrainVimeoImport({ folderId, folderName }: { folderId?: string; 
                         type="button"
                         onClick={() => load(state.page + 1, query, true)}
                         disabled={loading}
-                        className="mt-3 border border-rule-border px-4 py-2 text-sm font-semibold transition-colors hover:border-brand-accent disabled:opacity-50"
+                        className="mt-3 border border-rule-border px-4 py-2 text-sm font-semibold transition-colors hover:border-brand-accent disabled:opacity-50 pointer-coarse:min-h-10"
                       >
                         {loading ? "Loading…" : "Load more"}
                       </button>
@@ -278,7 +278,7 @@ export function BrainVimeoImport({ folderId, folderName }: { folderId?: string; 
                     type="button"
                     onClick={runImport}
                     disabled={importing || selected.size === 0}
-                    className="bg-brand-accent px-4 py-2 text-sm font-extrabold uppercase tracking-wide text-brand-accent-foreground transition-colors hover:bg-brand-accent-deep disabled:opacity-50"
+                    className="bg-brand-accent px-4 py-2 text-sm font-extrabold uppercase tracking-wide text-brand-accent-foreground transition-colors hover:bg-brand-accent-deep disabled:opacity-50 pointer-coarse:min-h-10"
                   >
                     {importing ? "Importing…" : `Import ${selected.size} selected`}
                   </button>

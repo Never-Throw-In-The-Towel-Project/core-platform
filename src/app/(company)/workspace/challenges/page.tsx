@@ -23,7 +23,7 @@ export default async function WorkspaceChallengesPage() {
   const todayIso = todayISODate(new Date(), "UTC");
 
   return (
-    <main className="mx-auto max-w-2xl px-6 py-8">
+    <main className="mx-auto max-w-2xl px-4 py-8 sm:px-6">
       <h1 className="text-2xl font-extrabold tracking-tight">Step challenge</h1>
       <p className="mt-1 text-sm text-muted">
         Run a company-wide step challenge. Progress is an aggregate team total — never an individual&apos;s steps.

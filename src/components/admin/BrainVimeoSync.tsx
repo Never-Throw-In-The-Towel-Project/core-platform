@@ -64,7 +64,7 @@ export function BrainVimeoSync() {
           type="button"
           onClick={run}
           disabled={pending}
-          className="bg-brand-accent px-4 py-2 text-sm font-extrabold uppercase tracking-wide text-brand-accent-foreground transition-colors hover:bg-brand-accent-deep disabled:opacity-50"
+          className="bg-brand-accent px-4 py-2 text-sm font-extrabold uppercase tracking-wide text-brand-accent-foreground transition-colors hover:bg-brand-accent-deep disabled:opacity-50 pointer-coarse:min-h-10"
         >
           {pending ? "Syncing…" : "Sync entire Vimeo library"}
         </button>

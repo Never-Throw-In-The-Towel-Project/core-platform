@@ -40,7 +40,7 @@ export function BrainVimeoBackfill({ count }: { count: number }) {
         type="button"
         onClick={run}
         disabled={pending}
-        className="border border-rule-border px-3 py-1.5 text-[11px] font-extrabold uppercase tracking-[0.14em] transition-colors hover:border-brand-accent disabled:opacity-50"
+        className="border border-rule-border px-3 py-1.5 text-[11px] font-extrabold uppercase tracking-[0.14em] transition-colors hover:border-brand-accent disabled:opacity-50 pointer-coarse:min-h-10"
       >
         {pending ? "Syncing…" : `Sync ${count} video${count === 1 ? "" : "s"} from Vimeo`}
       </button>

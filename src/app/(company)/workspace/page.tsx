@@ -74,7 +74,7 @@ export default async function WorkspaceOverviewPage() {
 
   if (!meetsFloor) {
     return (
-      <main className="mx-auto max-w-5xl px-6 py-8">
+      <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
         <h1 className="text-2xl font-extrabold tracking-tight">Overview</h1>
         <p className="mt-1 text-sm text-muted">Company overview</p>
 
@@ -107,7 +107,7 @@ export default async function WorkspaceOverviewPage() {
   const leastEngaged = [...engagedThisWeek].sort((a, b) => (a.percent ?? 0) - (b.percent ?? 0))[0];
 
   return (
-    <main className="mx-auto max-w-5xl px-6 py-8">
+    <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
       <h1 className="text-2xl font-extrabold tracking-tight">Overview</h1>
       <p className="mt-1 text-sm text-muted">{latestWeek ? `${latestWeek.headcount} staff enrolled` : "Company overview"}</p>
 

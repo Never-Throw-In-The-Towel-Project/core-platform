@@ -48,6 +48,7 @@ export default function PodcastPage() {
             alt="Recording the Never Throw In The Towel podcast"
             width={1024}
             height={1536}
+            sizes="(min-width: 768px) 344px, 100vw"
             className="h-full w-full object-cover object-[50%_30%]"
           />
         </div>
@@ -69,7 +70,7 @@ export default function PodcastPage() {
         </ul>
       </div>
 
-      <div className="mt-16 flex flex-col items-center gap-4 border-2 border-foreground p-8 text-center">
+      <div className="mt-16 flex flex-col items-center gap-4 border-2 border-foreground p-6 text-center sm:p-8">
         <p className="text-sm leading-relaxed text-foreground/80">
           Whether you&apos;re struggling, searching for purpose, or simply need a reminder of your own strength —
           this podcast is for you. Because no matter what life throws at you… never throw in the towel.
@@ -78,7 +79,7 @@ export default function PodcastPage() {
           href={YOUTUBE_CHANNEL_URL}
           target="_blank"
           rel="noopener noreferrer"
-          className="bg-brand-accent px-6 py-3 font-extrabold uppercase tracking-wide text-brand-accent-foreground"
+          className="w-full bg-brand-accent px-6 py-3 font-extrabold uppercase tracking-wide text-brand-accent-foreground sm:w-auto"
         >
           See More On YouTube
         </a>

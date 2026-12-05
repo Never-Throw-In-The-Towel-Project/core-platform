@@ -53,7 +53,7 @@ export function ThemedCheckinForm({ weekday, mondayGoals, quote, podcastEpisode,
         <div className="border border-rule-hairline p-4 text-sm">
           <p className="font-medium">🎙️ This month&apos;s podcast episode</p>
           <p className="mt-1">{podcastEpisode.title}</p>
-          <a href={podcastEpisode.embed_url} className="mt-2 inline-block underline text-muted">
+          <a href={podcastEpisode.embed_url} className="inline-flex min-h-10 items-center underline text-muted lg:mt-2 lg:min-h-0">
             Listen now
           </a>
         </div>
@@ -87,7 +87,7 @@ export function ThemedCheckinForm({ weekday, mondayGoals, quote, podcastEpisode,
             ))}
           </ul>
           {FRIDAY_GOAL_OPTIONS.map((option) => (
-            <label key={option.value} className="flex items-center gap-2">
+            <label key={option.value} className="flex pointer-coarse:min-h-11 items-center gap-2">
               <input
                 type="radio"
                 name="achieved_monday_goals"
@@ -105,7 +105,7 @@ export function ThemedCheckinForm({ weekday, mondayGoals, quote, podcastEpisode,
         field.type === "scale" ? (
           <fieldset key={field.key} className="text-sm">
             <legend className="mb-2 font-medium">{field.label}</legend>
-            <div className="flex flex-wrap gap-2">
+            <div className="grid grid-cols-5 gap-2 sm:flex sm:flex-wrap">
               {SCALE_1_TO_10.map((n) => (
                 <label key={n}>
                   <input
@@ -115,7 +115,7 @@ export function ThemedCheckinForm({ weekday, mondayGoals, quote, podcastEpisode,
                     defaultChecked={initial.answers[field.key] === String(n)}
                     className="peer sr-only"
                   />
-                  <span className="flex h-9 w-9 cursor-pointer items-center justify-center border border-rule-border text-sm peer-checked:bg-brand-accent peer-checked:text-brand-accent-foreground">
+                  <span className="flex h-11 w-full cursor-pointer items-center justify-center border border-rule-border text-sm sm:w-11 lg:h-9 lg:w-9 peer-checked:bg-brand-accent peer-checked:text-brand-accent-foreground">
                     {n}
                   </span>
                 </label>

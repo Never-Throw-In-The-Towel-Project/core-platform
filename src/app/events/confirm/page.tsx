@@ -10,7 +10,7 @@ import { confirmGuestBooking } from "@/lib/actions/events";
 // because the token is read per-request and must never be cached.
 export const dynamic = "force-dynamic";
 
-const LINK = "text-[11px] font-extrabold uppercase tracking-[0.16em] text-brand-accent-deep hover:underline";
+const LINK = "inline-flex pointer-coarse:min-h-10 items-center text-[11px] font-extrabold uppercase tracking-[0.16em] text-brand-accent-deep hover:underline";
 
 export default async function ConfirmGuestBookingPage({
   searchParams,
@@ -39,7 +39,7 @@ export default async function ConfirmGuestBookingPage({
           <p className="mt-6 text-[11px] font-extrabold uppercase tracking-[0.16em] text-brand-accent-deep">
             {ctx.when}
           </p>
-          <h1 className="mt-1.5 text-2xl font-extrabold tracking-tight">{ctx.title}</h1>
+          <h1 className="mt-1.5 text-2xl font-extrabold tracking-tight break-words">{ctx.title}</h1>
           <p className="mt-4 text-sm text-muted">
             Tap below to confirm your spot. If the event is already full you’ll join the waitlist, and we’ll move
             you up the moment a place frees.
@@ -50,7 +50,7 @@ export default async function ConfirmGuestBookingPage({
             <input type="hidden" name="token" value={token} />
             <button
               type="submit"
-              className="inline-flex bg-brand-accent px-6 py-3 text-sm font-extrabold uppercase tracking-wide text-brand-accent-foreground transition-opacity hover:opacity-90"
+              className="inline-flex w-full justify-center bg-brand-accent px-6 py-3 text-sm font-extrabold uppercase tracking-wide text-brand-accent-foreground transition-opacity hover:opacity-90 sm:w-auto"
             >
               Confirm my spot
             </button>

@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { BrandMark } from "@/components/BrandMark";
@@ -12,6 +13,15 @@ import { ADMIN_SECTIONS, isAdminSectionActive, type AdminCounts } from "./adminS
  */
 export function AdminMobileHeader({ counts }: { counts: AdminCounts }) {
   const pathname = usePathname();
+  const navRef = useRef<HTMLElement>(null);
+  // Ten sections don't fit a phone, so the strip scrolls sideways; bring the
+  // active one into view so a deep link (e.g. /admin/settings, the last tab)
+  // doesn't open with its own section hidden off the right edge.
+  useEffect(() => {
+    navRef.current
+      ?.querySelector<HTMLElement>('[aria-current="page"]')
+      ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [pathname]);
 
   return (
     <header className="bg-brand-background text-brand-foreground md:hidden">
@@ -20,11 +30,11 @@ export function AdminMobileHeader({ counts }: { counts: AdminCounts }) {
           <BrandMark tone="onDark" size={20} />
           <span className="text-xs font-extrabold uppercase tracking-[0.14em]">Admin Centre</span>
         </Link>
-        <Link href="/home" className="-m-2 inline-flex items-center p-2 text-[10px] font-bold uppercase tracking-[0.14em] text-muted-on-ink hover:text-brand-foreground">
+        <Link href="/home" className="-m-2 inline-flex min-h-11 items-center p-2 text-[10px] font-bold uppercase tracking-[0.14em] text-muted-on-ink hover:text-brand-foreground">
           Exit →
         </Link>
       </div>
-      <nav className="flex gap-1 overflow-x-auto border-t border-ink-hairline px-2" aria-label="Admin sections">
+      <nav ref={navRef} className="flex gap-1 overflow-x-auto overscroll-x-contain border-t border-ink-hairline px-2" aria-label="Admin sections">
         {ADMIN_SECTIONS.map((s) => {
           const active = isAdminSectionActive(pathname, s.href);
           const count = s.countKey ? counts[s.countKey] : undefined;

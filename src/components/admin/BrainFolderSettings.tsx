@@ -44,26 +44,26 @@ export function BrainFolderSettings({
           maxLength={80}
           defaultValue={folder.name}
           autoFocus
-          className="border border-rule-border bg-transparent px-3 py-1.5 text-sm"
+          className="min-w-0 max-w-full border border-rule-border bg-transparent px-3 py-1.5 text-sm"
         />
         <input
           name="description"
           maxLength={500}
           defaultValue={folder.description ?? ""}
           placeholder="Optional description"
-          className="border border-rule-border bg-transparent px-3 py-1.5 text-sm"
+          className="min-w-0 max-w-full border border-rule-border bg-transparent px-3 py-1.5 text-sm"
         />
         <button
           type="submit"
           disabled={renamePending}
-          className="bg-brand-accent px-4 py-1.5 text-[11px] font-extrabold uppercase tracking-[0.14em] text-brand-accent-foreground disabled:opacity-50"
+          className="bg-brand-accent px-4 py-1.5 text-[11px] font-extrabold uppercase tracking-[0.14em] text-brand-accent-foreground disabled:opacity-50 pointer-coarse:min-h-10"
         >
           {renamePending ? "Saving…" : "Save"}
         </button>
         <button
           type="button"
           onClick={() => setEditing(false)}
-          className="px-2 py-1.5 text-[11px] font-extrabold uppercase tracking-[0.14em] text-muted hover:text-foreground"
+          className="px-2 py-1.5 text-[11px] font-extrabold uppercase tracking-[0.14em] text-muted hover:text-foreground pointer-coarse:min-h-10"
         >
           Cancel
         </button>
@@ -77,7 +77,7 @@ export function BrainFolderSettings({
       <button
         type="button"
         onClick={() => setEditing(true)}
-        className="border border-rule-border px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-[0.14em] text-muted hover:text-foreground"
+        className="border border-rule-border px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-[0.14em] text-muted hover:text-foreground pointer-coarse:min-h-10"
       >
         Rename
       </button>
@@ -95,7 +95,7 @@ export function BrainFolderSettings({
         <button
           type="submit"
           disabled={delPending}
-          className="border border-rule-border px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-[0.14em] text-brand-accent-deep hover:bg-brand-accent hover:text-brand-accent-foreground disabled:opacity-50"
+          className="border border-rule-border px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-[0.14em] text-brand-accent-deep hover:bg-brand-accent hover:text-brand-accent-foreground disabled:opacity-50 pointer-coarse:min-h-10"
         >
           {delPending ? "…" : "Delete folder"}
         </button>

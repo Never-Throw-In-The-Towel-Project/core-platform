@@ -87,7 +87,7 @@ export function TrophyRoom({
       <div key={t.key} className="flex flex-col border-2 border-foreground bg-brand-background p-4 text-brand-foreground">
         <p className="text-xs font-extrabold uppercase leading-tight tracking-wide">{t.label}</p>
         <p className="mt-1.5 text-[11px] leading-snug text-muted-on-ink">{t.description}</p>
-        <div className="mt-auto flex items-center justify-between gap-2 border-t border-white/15 pt-2 text-[11px]">
+        <div className="mt-auto flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-t border-white/15 pt-2 text-[11px]">
           <span className="font-semibold text-muted-on-ink">{t.date ? `Earned ${shortDate(t.date)}` : "Earned"}</span>
           {shareSlot(t.key)}
         </div>
@@ -150,7 +150,7 @@ export function TrophyRoom({
         {canShare && (
           <Link
             href="/community/wins"
-            className="text-[11px] font-extrabold uppercase tracking-[0.14em] text-brand-accent-deep transition-opacity hover:opacity-80"
+            className="-my-3 py-3 text-[11px] font-extrabold uppercase tracking-[0.14em] text-brand-accent-deep transition-opacity hover:opacity-80"
           >
             See the Wins Board →
           </Link>

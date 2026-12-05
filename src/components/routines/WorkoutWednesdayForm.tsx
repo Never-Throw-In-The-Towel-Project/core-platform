@@ -92,7 +92,7 @@ export function WorkoutWednesdayForm({
           <p>No {mode === "home" ? "home" : "gym"} workouts here yet — new sessions land here as they&apos;re added.</p>
           <Link
             href="/content?category=physical_fitness"
-            className="mt-2 inline-block font-semibold text-brand-accent-light underline"
+            className="inline-flex min-h-10 items-center font-semibold text-brand-accent-light underline lg:mt-2 lg:min-h-0"
           >
             Browse all Training →
           </Link>

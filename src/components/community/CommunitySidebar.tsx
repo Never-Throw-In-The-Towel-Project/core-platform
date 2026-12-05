@@ -65,7 +65,7 @@ export function CommunitySidebar({
               src="/site/podcast-recording.jpg"
               alt=""
               fill
-              sizes="200px"
+              sizes="(min-width: 1024px) 200px, 100vw"
               className="site-photo object-cover"
             />
           </div>
@@ -74,7 +74,7 @@ export function CommunitySidebar({
             <p className="mt-2 font-semibold leading-snug">{podcastEpisode.title}</p>
             <a
               href={podcastEpisode.embed_url}
-              className="mt-2 inline-block text-xs font-bold uppercase tracking-wide text-brand-accent-deep"
+              className="inline-flex min-h-10 items-center text-xs font-bold uppercase tracking-wide text-brand-accent-deep lg:mt-2 lg:min-h-0"
             >
               Listen →
             </a>

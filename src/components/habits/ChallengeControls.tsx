@@ -38,7 +38,7 @@ export function ChallengeControls({
               aria-pressed={target === days}
               disabled={days === currentTarget}
               className={
-                "border-2 px-3 py-1.5 text-xs font-extrabold uppercase tracking-wide transition-colors disabled:opacity-30 " +
+                "border-2 px-3 py-1.5 text-xs font-extrabold uppercase tracking-wide transition-colors disabled:opacity-30 pointer-coarse:min-w-11 pointer-coarse:py-2.5 " +
                 (target === days
                   ? "border-foreground bg-foreground text-background"
                   : "border-rule-border text-foreground hover:border-foreground")
@@ -56,12 +56,12 @@ export function ChallengeControls({
             value={target}
             onChange={(e) => setTarget(Math.max(1, Math.min(366, Number(e.target.value) || 1)))}
             aria-label="New goal in days"
-            className="w-20 border-2 border-foreground bg-transparent px-2 py-1.5 text-sm"
+            className="w-20 border-2 border-foreground bg-transparent px-2 py-1.5 pointer-coarse:py-2.5 text-sm"
           />
           <button
             type="submit"
             disabled={extendPending || target === currentTarget}
-            className="bg-success px-4 py-1.5 text-xs font-extrabold uppercase tracking-wide text-success-foreground disabled:opacity-50"
+            className="bg-success px-4 py-1.5 pointer-coarse:py-3 text-xs font-extrabold uppercase tracking-wide text-success-foreground disabled:opacity-50"
           >
             {extendPending ? "Saving…" : "Set new goal"}
           </button>
@@ -85,7 +85,7 @@ export function ChallengeControls({
         <button
           type="submit"
           disabled={statusPending}
-          className="text-xs font-extrabold uppercase tracking-wide text-muted underline hover:text-brand-accent-deep disabled:opacity-50"
+          className="-my-3 py-3 text-xs font-extrabold uppercase tracking-wide text-muted underline hover:text-brand-accent-deep disabled:opacity-50"
         >
           {statusPending ? "…" : "Give it up"}
         </button>

@@ -40,7 +40,7 @@ export function Shelf({
               {eyebrow}
             </p>
           )}
-          <h2 className="mt-1 text-2xl font-extrabold tracking-tight">
+          <h2 className="mt-1 text-2xl font-extrabold tracking-tight break-words">
             {title}
             {description && (
               <span className="ml-3 align-middle text-sm font-normal text-muted">{description}</span>
@@ -50,7 +50,7 @@ export function Shelf({
         {seeAllHref && (
           <Link
             href={seeAllHref}
-            className="shrink-0 text-[11px] font-extrabold uppercase tracking-wide text-brand-accent-light hover:text-brand-accent-light-2"
+            className="-my-3 shrink-0 py-3 text-[11px] font-extrabold uppercase tracking-wide text-brand-accent-light hover:text-brand-accent-light-2"
           >
             {seeAllLabel ?? "See all"}
           </Link>
@@ -113,7 +113,7 @@ function ShelfAnchor({ item }: { item: ContentItem }) {
       )}
       <div className="relative">
         <p className="text-[11px] font-extrabold uppercase tracking-[0.18em] text-brand-accent-light-2">{label}</p>
-        <h3 className="mt-2 text-3xl font-extrabold leading-[0.95] tracking-tight">{item.title}</h3>
+        <h3 className="mt-2 text-3xl font-extrabold leading-[0.95] tracking-tight break-words">{item.title}</h3>
       </div>
       <div className="relative mt-auto flex items-center gap-3 pt-6">
         <span className="bg-brand-accent px-3 py-1.5 text-[11px] font-extrabold uppercase tracking-wide text-brand-accent-foreground">

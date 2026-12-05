@@ -46,7 +46,7 @@ export function ChallengeExperience({
           <button
             type="submit"
             disabled={enrollPending}
-            className="bg-brand-accent px-5 py-2.5 text-sm font-extrabold uppercase tracking-wide text-brand-accent-foreground disabled:opacity-50"
+            className="bg-brand-accent px-5 py-2.5 pointer-coarse:py-3 text-sm font-extrabold uppercase tracking-wide text-brand-accent-foreground disabled:opacity-50"
           >
             {enrollPending ? "Joining…" : "Join this challenge"}
           </button>
@@ -55,12 +55,12 @@ export function ChallengeExperience({
           )}
         </form>
       ) : (
-        <form action={leaveAction} className="flex items-center gap-3">
+        <form action={leaveAction} className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <span className="text-sm font-semibold text-foreground">You’re in — tick each day as you go.</span>
           <button
             type="submit"
             disabled={leavePending}
-            className="text-xs font-semibold uppercase tracking-wide text-muted underline underline-offset-2 hover:text-foreground disabled:opacity-50"
+            className="-mx-2 -my-3 px-2 py-3 text-xs font-semibold uppercase tracking-wide text-muted underline underline-offset-2 hover:text-foreground disabled:opacity-50"
           >
             {leavePending ? "Leaving…" : "Leave"}
           </button>
@@ -86,7 +86,7 @@ export function ChallengeExperience({
                 {day.content ? (
                   <Link
                     href={`/content/${day.content.id}`}
-                    className="mt-0.5 block font-extrabold leading-tight tracking-tight hover:text-brand-accent-deep"
+                    className="mt-0.5 block font-extrabold leading-tight tracking-tight break-words hover:text-brand-accent-deep"
                   >
                     {day.content.title}
                     <span className="ml-2 align-middle text-[10px] font-bold uppercase tracking-[0.14em] text-brand-accent-deep">
@@ -135,7 +135,9 @@ function DayToggle({
         aria-pressed={done}
         aria-label={done ? `Mark day ${dayIndex} not done` : `Mark day ${dayIndex} done`}
         className={
-          "flex h-7 w-7 items-center justify-center border text-sm font-extrabold transition-colors " +
+          // The ::after widens the 28px box's tap area to 44px without changing
+          // how it looks; the row's py-4 leaves room for it.
+          "relative flex h-7 w-7 items-center justify-center border text-sm font-extrabold transition-colors after:absolute after:-inset-2 " +
           (done
             ? "border-brand-accent bg-brand-accent text-brand-accent-foreground"
             : "border-rule-border text-transparent hover:border-foreground") +

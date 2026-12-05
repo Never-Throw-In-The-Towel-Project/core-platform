@@ -36,12 +36,13 @@ export function WelcomeVideoModal() {
 
   if (!open) return null;
 
+  // Padding grows to clear the notch / home indicator (viewport-fit=cover).
   return (
     <div
       role="dialog"
       aria-modal="true"
       aria-label={WELCOME_VIDEO_TITLE}
-      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/70 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto overscroll-contain bg-black/70 pt-[max(1rem,env(safe-area-inset-top))] pr-[max(1rem,env(safe-area-inset-right))] pb-[max(1rem,env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))]"
       onClick={(e) => {
         if (e.target === e.currentTarget) dismiss();
       }}
@@ -61,7 +62,7 @@ export function WelcomeVideoModal() {
             type="button"
             onClick={dismiss}
             aria-label="Close"
-            className="shrink-0 border border-rule-border px-3 py-1.5 text-sm font-extrabold hover:border-foreground"
+            className="pointer-coarse:min-h-11 pointer-coarse:min-w-11 shrink-0 border border-rule-border px-3 py-1.5 text-sm font-extrabold hover:border-foreground"
           >
             ✕
           </button>
@@ -76,7 +77,7 @@ export function WelcomeVideoModal() {
           <button
             type="button"
             onClick={dismiss}
-            className="bg-brand-accent px-5 py-2.5 text-sm font-extrabold uppercase tracking-wide text-brand-accent-foreground"
+            className="pointer-coarse:min-h-11 bg-brand-accent px-5 py-2.5 text-sm font-extrabold uppercase tracking-wide text-brand-accent-foreground"
           >
             Got it
           </button>

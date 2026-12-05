@@ -32,7 +32,7 @@ export default async function RoutinesPage() {
     // Dark "ink" surface, matching the Today board.
     <div data-surface="ink" className="min-h-full bg-background text-foreground">
       <main className="mx-auto max-w-2xl px-6 py-10">
-        <Link href="/home" className="mb-6 inline-block text-sm text-muted hover:text-foreground">
+        <Link href="/home" className="-mt-3 mb-3 inline-flex min-h-11 items-center text-sm text-muted hover:text-foreground">
           ← Today
         </Link>
 

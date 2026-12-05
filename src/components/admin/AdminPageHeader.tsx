@@ -19,12 +19,14 @@ export function AdminPageHeader({
 }) {
   return (
     <div className="flex flex-wrap items-start justify-between gap-4 border-b-2 border-foreground pb-5">
-      <div>
-        <h1 className="text-3xl font-extrabold tracking-tight">{title}</h1>
+      <div className="min-w-0">
+        <h1 className="text-2xl font-extrabold tracking-tight [overflow-wrap:anywhere] sm:text-3xl">{title}</h1>
         {description ? <p className="mt-1.5 max-w-xl text-sm text-muted">{description}</p> : null}
       </div>
       {scope ? (
-        <div className="text-right">
+        // Right-aligned beside the title on wider screens; on a phone it wraps
+        // under the title, where left-aligned reads as part of the header.
+        <div className="sm:text-right">
           <p className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-muted">Scope</p>
           <p className="text-sm font-extrabold">{scope}</p>
         </div>

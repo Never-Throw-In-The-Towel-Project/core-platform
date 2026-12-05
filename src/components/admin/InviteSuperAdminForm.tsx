@@ -32,6 +32,7 @@ export function InviteSuperAdminForm() {
         <input
           name="displayName"
           type="text"
+          autoCapitalize="words"
           required
           maxLength={80}
           className="mt-1 w-full border border-rule-border bg-transparent px-3 py-2 text-sm"
@@ -43,6 +44,8 @@ export function InviteSuperAdminForm() {
           name="email"
           type="email"
           required
+          autoCapitalize="none"
+          spellCheck={false}
           className="mt-1 w-full border border-rule-border bg-transparent px-3 py-2 text-sm"
         />
       </label>

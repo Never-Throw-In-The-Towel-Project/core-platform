@@ -61,7 +61,7 @@ function TimeField({
   defaultValue: string;
 }) {
   return (
-    <div className="flex items-center justify-between">
+    <div className="flex items-center justify-between gap-3">
       <label htmlFor={name} className="text-sm">
         {label}
       </label>

@@ -21,7 +21,7 @@ export function CleanStreakEntryCard({ summary }: { summary: HabitEntrySummary }
           <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted">Private to you</span>
         </div>
 
-        <p className="mt-3 text-lg font-extrabold leading-tight tracking-tight">{active.habitLabel}</p>
+        <p className="mt-3 text-lg font-extrabold leading-tight tracking-tight break-words">{active.habitLabel}</p>
 
         <div className="mt-3 flex items-end gap-3">
           <span

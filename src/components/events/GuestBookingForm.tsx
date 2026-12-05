@@ -96,6 +96,7 @@ export function GuestBookingForm({ eventId, slug, isFull }: { eventId: string; s
             }}
             maxLength={100}
             autoComplete="name"
+            autoCapitalize="words"
           />
           <TextField
             id="guest-email"
@@ -109,6 +110,9 @@ export function GuestBookingForm({ eventId, slug, isFull }: { eventId: string; s
             }}
             maxLength={200}
             autoComplete="email"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
           />
           <TextField
             id="guest-phone"
@@ -128,7 +132,7 @@ export function GuestBookingForm({ eventId, slug, isFull }: { eventId: string; s
             hint="Needed to attend — we use it only to contact you about this event (details and anything to bring), sometimes on WhatsApp. Not a UK number? Start with your country code."
           />
         </div>
-        <button type="submit" disabled={pending} className={BTN}>
+        <button type="submit" disabled={pending} className={`w-full sm:w-auto ${BTN}`}>
           {pending ? "…" : isFull ? "Join the waitlist" : "Book as guest"}
         </button>
       </form>

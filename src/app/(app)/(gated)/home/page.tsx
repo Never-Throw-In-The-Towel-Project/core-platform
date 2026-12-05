@@ -373,8 +373,13 @@ export default async function HomePage() {
               total={hero.total}
             />
 
+            {/* The ::after pads the 20px text link to a 44px tap target without
+                moving it (it overhangs into the space-y gap). */}
             {hero.extraLink && (
-              <Link href={hero.extraLink.href} className="block text-sm font-semibold text-brand-accent-deep underline">
+              <Link
+                href={hero.extraLink.href}
+                className="relative block text-sm font-semibold text-brand-accent-deep underline after:absolute after:inset-x-0 after:-inset-y-3"
+              >
                 {hero.extraLink.label}
               </Link>
             )}
@@ -411,7 +416,7 @@ export default async function HomePage() {
                     <Link
                       key={weekday}
                       href={`/checkin?day=${weekday}`}
-                      className="block border border-rule-hairline px-4 py-2 text-sm hover:bg-foreground/[0.03]"
+                      className="block border border-rule-hairline px-4 py-2 pointer-coarse:py-3 text-sm hover:bg-foreground/[0.03]"
                     >
                       <span className="font-semibold">{THEMED_TITLES[weekday].title}</span>{" "}
                       <span className="text-muted">— {WEEKDAY_LABEL[weekday]}</span>
@@ -465,7 +470,7 @@ export default async function HomePage() {
                     const complete = c.completed_days >= c.length_days && c.length_days > 0;
                     return (
                       <Link key={c.id} href={`/challenges/${c.id}`} className="block">
-                        <p className="text-lg font-extrabold leading-tight tracking-tight">{c.title}</p>
+                        <p className="text-lg font-extrabold leading-tight tracking-tight break-words">{c.title}</p>
                         <div className="mt-2 flex items-center justify-between text-[10px] font-extrabold uppercase tracking-[0.14em] text-muted">
                           <span>{complete ? "Complete" : "In progress"}</span>
                           <span>
@@ -488,7 +493,7 @@ export default async function HomePage() {
                 </div>
                 <Link
                   href="/challenges"
-                  className="mt-4 inline-block text-xs font-extrabold uppercase tracking-wide text-brand-accent-deep"
+                  className="mt-1 -mb-3 inline-block py-3 text-xs font-extrabold uppercase tracking-wide text-brand-accent-deep"
                 >
                   All challenges →
                 </Link>
@@ -504,7 +509,7 @@ export default async function HomePage() {
                 </p>
                 <Link
                   href="/challenges"
-                  className="mt-4 inline-block text-xs font-extrabold uppercase tracking-wide text-brand-accent-deep"
+                  className="mt-1 -mb-3 inline-block py-3 text-xs font-extrabold uppercase tracking-wide text-brand-accent-deep"
                 >
                   Browse challenges →
                 </Link>

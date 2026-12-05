@@ -36,10 +36,10 @@ function CompanyAccessPaused() {
         <div className="mt-10 border-t border-rule-hairline pt-6">
           <p className="text-xs text-muted">In the meantime you can still:</p>
           <div className="mt-3 flex flex-wrap gap-4">
-            <span className="text-xs text-muted">
+            <span className="self-center text-xs text-muted">
               Use <strong className="text-foreground">Get support</strong> — it&apos;s always in the menu above.
             </span>
-            <Link href="/events" className="text-xs font-extrabold uppercase tracking-wide text-brand-accent-deep">
+            <Link href="/events" className="inline-flex pointer-coarse:min-h-10 items-center text-xs font-extrabold uppercase tracking-wide text-brand-accent-deep">
               View events →
             </Link>
           </div>
@@ -142,13 +142,13 @@ export default async function UpgradePage() {
         <div className="mt-10 border-t border-rule-hairline pt-6">
           <p className="text-xs text-muted">On the free plan you can still:</p>
           <div className="mt-3 flex flex-wrap gap-4">
-            <span className="text-xs text-muted">
+            <span className="self-center text-xs text-muted">
               Use <strong className="text-foreground">Get support</strong> — it&apos;s always in the menu above.
             </span>
-            <Link href="/events" className="text-xs font-extrabold uppercase tracking-wide text-brand-accent-deep">
+            <Link href="/events" className="inline-flex pointer-coarse:min-h-10 items-center text-xs font-extrabold uppercase tracking-wide text-brand-accent-deep">
               View events →
             </Link>
-            <Link href="/settings" className="text-xs font-extrabold uppercase tracking-wide text-brand-accent-deep">
+            <Link href="/settings" className="inline-flex pointer-coarse:min-h-10 items-center text-xs font-extrabold uppercase tracking-wide text-brand-accent-deep">
               Manage account →
             </Link>
           </div>

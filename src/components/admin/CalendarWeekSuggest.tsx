@@ -102,7 +102,7 @@ export function CalendarWeekSuggest({
           type="button"
           onClick={propose}
           disabled={proposePending || itemIds.length === 0}
-          className="border border-brand-accent px-3 py-1.5 text-[11px] font-extrabold uppercase tracking-[0.14em] text-brand-accent-deep transition-colors hover:bg-brand-accent hover:text-brand-accent-foreground disabled:opacity-40"
+          className="border border-brand-accent px-3 py-1.5 text-[11px] font-extrabold uppercase tracking-[0.14em] text-brand-accent-deep transition-colors hover:bg-brand-accent hover:text-brand-accent-foreground disabled:opacity-40 pointer-coarse:min-h-10"
         >
           {proposePending ? "Planning…" : "✦ Suggest a week with AI"}
         </button>
@@ -139,7 +139,7 @@ export function CalendarWeekSuggest({
             type="button"
             onClick={apply}
             disabled={applyPending || selectedCount === 0}
-            className="bg-brand-accent px-4 py-1.5 text-[11px] font-extrabold uppercase tracking-[0.14em] text-brand-accent-foreground disabled:opacity-50"
+            className="bg-brand-accent px-4 py-1.5 text-[11px] font-extrabold uppercase tracking-[0.14em] text-brand-accent-foreground disabled:opacity-50 pointer-coarse:min-h-10"
           >
             {applyPending ? "Applying…" : `Apply ${selectedCount} selected`}
           </button>
@@ -150,7 +150,7 @@ export function CalendarWeekSuggest({
               setError(null);
             }}
             disabled={applyPending}
-            className="px-2 py-1.5 text-[11px] font-extrabold uppercase tracking-[0.14em] text-muted hover:text-foreground disabled:opacity-50"
+            className="px-2 py-1.5 text-[11px] font-extrabold uppercase tracking-[0.14em] text-muted hover:text-foreground disabled:opacity-50 pointer-coarse:min-h-10"
           >
             Discard
           </button>
@@ -187,13 +187,13 @@ export function CalendarWeekSuggest({
                     const included = !excluded.has(p.itemId);
                     return (
                       <li key={p.itemId} className={`border border-rule-hairline p-1.5 ${included ? "" : "opacity-40"}`}>
-                        <label className="flex items-start gap-1.5">
+                        <label className="flex items-start gap-1.5 pointer-coarse:py-2">
                           <input
                             type="checkbox"
                             checked={included}
                             onChange={() => toggle(p.itemId)}
                             aria-label={`Include ${p.title}`}
-                            className="mt-0.5 h-3.5 w-3.5 shrink-0"
+                            className="mt-0.5 h-3.5 w-3.5 shrink-0 pointer-coarse:h-5 pointer-coarse:w-5"
                           />
                           <span className="min-w-0 flex-1 truncate text-[11px] font-semibold leading-snug">
                             {p.title}
@@ -203,7 +203,7 @@ export function CalendarWeekSuggest({
                           value={dayOf(p.itemId, p.day)}
                           onChange={(e) => setDay(p.itemId, Number(e.target.value))}
                           aria-label={`Day for ${p.title}`}
-                          className="mt-1.5 w-full border border-rule-border bg-transparent px-1 py-0.5 text-[10px] font-extrabold uppercase tracking-[0.1em] text-muted"
+                          className="mt-1.5 w-full border border-rule-border bg-transparent px-1 py-0.5 text-[10px] font-extrabold uppercase tracking-[0.1em] text-muted pointer-coarse:min-h-10"
                         >
                           {DAY_META.map((d) => (
                             <option key={d.day} value={d.day}>

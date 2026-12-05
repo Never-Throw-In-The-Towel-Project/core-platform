@@ -46,7 +46,7 @@ export default async function NightRoutinePage() {
     <main className="min-h-full bg-brand-background text-brand-foreground">
       <div className="mx-auto max-w-xl px-6 py-12">
         <div className="mb-6 flex items-center justify-between text-sm text-muted-on-ink">
-          <Link href="/home" className="hover:text-brand-foreground">
+          <Link href="/home" className="-my-3 inline-flex min-h-11 items-center hover:text-brand-foreground">
             ← Night Routine
           </Link>
           <span>Day {activeDayCount}</span>

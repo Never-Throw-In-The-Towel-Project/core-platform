@@ -62,10 +62,10 @@ export default async function ThirtyDaySummaryPage() {
     // scope + ground paint; the <main> stays the centered column.
     <div data-surface="ink" className="min-h-full bg-background text-foreground print:bg-transparent">
     <main className="mx-auto max-w-xl px-6 py-12 print:text-black">
-      <Link href="/journey" className="mb-4 inline-block text-sm text-muted hover:text-foreground print:hidden">
+      <Link href="/journey" className="-mt-3 mb-1 inline-flex min-h-11 items-center text-sm text-muted hover:text-foreground print:hidden">
         ← My Journey
       </Link>
-      <div className="mb-6 flex items-center justify-between">
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-3xl font-extrabold tracking-tight">30-Day Summary</h1>
         <PrintButton />
       </div>
@@ -121,7 +121,7 @@ function Field({ label, value }: { label: string; value: string | null | undefin
   return (
     <div>
       <dt className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-muted">{label}</dt>
-      <dd className="mt-0.5">{value}</dd>
+      <dd className="mt-0.5 [overflow-wrap:anywhere]">{value}</dd>
     </div>
   );
 }

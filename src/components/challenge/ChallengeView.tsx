@@ -27,7 +27,7 @@ export function ChallengeView({ view, todayIso }: { view: StaffChallengeView; to
         {companyName && (
           <p className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-muted">{companyName}</p>
         )}
-        <h1 className="mt-1 text-2xl font-extrabold uppercase">{challenge.title}</h1>
+        <h1 className="mt-1 text-2xl font-extrabold uppercase break-words">{challenge.title}</h1>
       </header>
 
       <section className="border border-rule-border p-5">
@@ -45,7 +45,7 @@ export function ChallengeView({ view, todayIso }: { view: StaffChallengeView; to
           </div>
         ) : (
           <div>
-            <div className="flex items-baseline justify-between">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-3">
               <p className="text-sm font-semibold">
                 {total.toLocaleString()} <span className="text-muted">of {target} steps</span>
               </p>
@@ -65,7 +65,9 @@ export function ChallengeView({ view, todayIso }: { view: StaffChallengeView; to
         )}
       </section>
 
-      <dl className="grid grid-cols-2 gap-4">
+      {/* One column below 360px: a half-width cell there is ~94px inside its
+          padding, narrower than the tracked "CONTRIBUTING" label. */}
+      <dl className="grid grid-cols-1 gap-4 min-[360px]:grid-cols-2">
         <div className="border border-rule-border p-4">
           <dt className="text-[11px] font-extrabold uppercase tracking-[0.14em] text-muted">Contributing</dt>
           {/* k-anon floor (B2): the contributor count is withheld below the floor
@@ -94,7 +96,7 @@ export function ChallengeView({ view, todayIso }: { view: StaffChallengeView; to
         <p className="text-[11px] font-extrabold uppercase tracking-[0.16em] opacity-70">
           {reached ? "You unlocked" : "Hit the target and unlock"}
         </p>
-        <p className="mt-1 text-lg font-extrabold">{challenge.reward_name}</p>
+        <p className="mt-1 text-lg font-extrabold break-words">{challenge.reward_name}</p>
       </section>
 
       <OptInToggle challengeId={challenge.id} optedIn={optedIn} />
