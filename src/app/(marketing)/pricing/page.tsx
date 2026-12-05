@@ -4,11 +4,12 @@ import { redirect } from "next/navigation";
 import { PRO_MONTHLY_PENCE, TRIAL_DAYS, formatGbp } from "@/lib/billing/plans";
 import { resolveCompanyForHost } from "@/lib/tenant/resolve";
 import { PricingLanding } from "@/components/marketing/pricing/PricingLanding";
+import { COACHING_MONTHLY_PENCE } from "@/components/marketing/pricing/data";
 
 export const metadata: Metadata = {
   title: "Pricing",
   // Built from the billing catalogue so search snippets never show a stale price.
-  description: `NTITT Pro for individuals at ${formatGbp(PRO_MONTHLY_PENCE)} a month, with a ${TRIAL_DAYS}-day free trial and no card needed — or a per-employee workplace licence that gives your whole team full access.`,
+  description: `NTITT Pro for individuals at ${formatGbp(PRO_MONTHLY_PENCE)} a month, with a ${TRIAL_DAYS}-day free trial and no card needed; a per-employee workplace licence that gives your whole team full access, or one-to-one coaching with Anthony at ${formatGbp(COACHING_MONTHLY_PENCE)} a month.`,
   alternates: { canonical: "/pricing" },
   openGraph: {
     title: "Pricing — Never Throw In The Towel",

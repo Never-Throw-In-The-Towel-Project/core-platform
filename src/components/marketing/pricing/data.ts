@@ -11,14 +11,18 @@
 // Challenges / Events / Reports), the 90 Day Impact Report and the company's
 // own designated support contact.
 
+import { formatGbp } from "@/lib/billing/plans";
 import { CONTACT_MAILTO } from "@/components/marketing/home/data";
 import { FAQS as PRO_FAQS, type Faq } from "@/components/marketing/pro/data";
 
 /** The workplace-licence enquiry, pre-subjected so it lands in the right pile. */
 export const WORKPLACE_QUOTE_MAILTO = `${CONTACT_MAILTO}?subject=${encodeURIComponent("Workplace licence quote")}`;
 
-/** The in-person booking enquiry (barbershop / keynote / coaching). */
+/** The in-person booking enquiry (barbershop / keynote). */
 export const BOOKING_MAILTO = `${CONTACT_MAILTO}?subject=${encodeURIComponent("Booking enquiry")}`;
+
+/** A one-to-one coaching application -- coaching is application-only. */
+export const COACHING_APPLY_MAILTO = `${CONTACT_MAILTO}?subject=${encodeURIComponent("One-to-one coaching application")}`;
 
 export type PricingPoint = { title: string; blurb: string };
 
@@ -55,7 +59,7 @@ export const WORKPLACE_INCLUDES = [
 
 export type InPersonService = { title: string; blurb: string; href: string; cta: string };
 
-/** In-person work, each tailored to the booking -- quoted individually. */
+/** In-person bookings, each tailored to the booking -- quoted individually. */
 export const IN_PERSON_SERVICES: InPersonService[] = [
   {
     title: "Pop-Up Barbershop",
@@ -69,13 +73,59 @@ export const IN_PERSON_SERVICES: InPersonService[] = [
     href: BOOKING_MAILTO,
     cta: "Enquire",
   },
-  {
-    title: "One-to-One Coaching",
-    blurb: "Structured, personal coaching that starts with a day in nature.",
-    href: "/what-i-do/coaching",
-    cta: "Learn more",
-  },
 ];
+
+/**
+ * One-to-one coaching: the one in-person service with a published price. Paid
+ * directly to Anthony, not through Stripe, so the figure lives here rather than
+ * in lib/billing/plans.ts. Shared by /pricing and /what-i-do/coaching so the two
+ * can never show different prices.
+ */
+export const COACHING_MONTHLY_PENCE = 24700; // £247.00
+
+export type CoachingIcon = "calendar" | "chat" | "target" | "laptop";
+export type CoachingInclude = { icon: CoachingIcon; title: string; blurb: string };
+
+/**
+ * The coaching offer's copy. Written for everyone (no gendered language about
+ * the client -- data.test.ts guards this). "Full community membership" is left
+ * out on purpose: the community is a Pro feature and there is no way yet to
+ * grant an individual Pro without a Stripe subscription.
+ */
+export const COACHING = {
+  title: "One-to-One Coaching",
+  badge: "Limited spaces · Application only",
+  tagline: "Take back control. Raise your standards. Become the person you know you're capable of being.",
+  blurb:
+    "For anyone tired of going round in circles and ready to make lasting change. Personal coaching, clear direction and someone in your corner who'll hold you accountable.",
+  includes: [
+    {
+      icon: "calendar",
+      title: "Two private coaching sessions every month",
+      blurb: "Focused entirely on you, your challenges and your progress.",
+    },
+    {
+      icon: "chat",
+      title: "Unlimited WhatsApp access to Anthony",
+      blurb: "Support and accountability between sessions.",
+    },
+    {
+      icon: "target",
+      title: "Your personalised roadmap to success",
+      blurb: "Built around your goals, your challenges and the person you want to become.",
+    },
+    {
+      icon: "laptop",
+      title: "Flexible coaching sessions",
+      blurb: "Online or in person, arranged directly with Anthony.",
+    },
+  ] satisfies CoachingInclude[],
+  closingHeadline: "Stop putting off the changes you know you need to make.",
+  closingNote: "Spaces are limited so everyone gets the personal attention they deserve.",
+  applyCta: "Apply to work with Anthony",
+  applyHref: COACHING_APPLY_MAILTO,
+  learnMoreHref: "/what-i-do/coaching",
+} as const;
 
 function proFaq(q: string): Faq {
   const faq = PRO_FAQS.find((f) => f.q === q);
@@ -90,6 +140,10 @@ export const PRICING_FAQS: Faq[] = [
     a: "Yes. Get Support and the Events page are free for everyone, always. Pro unlocks everything else.",
   },
   proFaq("Do I need a card to start?"),
+  {
+    q: "How much is one-to-one coaching?",
+    a: `${formatGbp(COACHING_MONTHLY_PENCE)} a month, for two private sessions every month and WhatsApp access to Anthony between them. Spaces are limited and coaching is by application — get in touch to apply.`,
+  },
   proFaq("Can I cancel any time?"),
   {
     q: "My employer has a workplace licence. Do I need Pro?",

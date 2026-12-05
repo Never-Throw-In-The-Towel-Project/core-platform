@@ -11,11 +11,14 @@ import { Eyebrow, PartnerLogoStrip } from "@/components/marketing/home/shared";
 import { Check, ProPlans } from "./ProPlans";
 import { FaqList } from "./FaqList";
 import {
+  COACHING,
+  COACHING_MONTHLY_PENCE,
   IN_PERSON_SERVICES,
   PRICING_FAQS,
   WORKPLACE_INCLUDES,
   WORKPLACE_PRICING_POINTS,
   WORKPLACE_QUOTE_MAILTO,
+  type CoachingIcon,
 } from "./data";
 
 /**
@@ -23,7 +26,8 @@ import {
  * Modernist system (see globals.css). An ink hero lets the visitor pick their
  * lane, then: NTITT Pro for individuals (the same plan cards as /pro, priced
  * from lib/billing/plans.ts), the workplace licence (quote-based -- there is no
- * published B2B rate, see ./data.ts), in-person bookings, and shared FAQs.
+ * published B2B rate, see ./data.ts), in-person work (one-to-one coaching at a
+ * published monthly price, other bookings quoted), and shared FAQs.
  * Holds no billing logic: B2C CTAs feed /signup, B2B CTAs open an enquiry email.
  */
 export function PricingLanding() {
@@ -236,10 +240,12 @@ function InPerson() {
           <Eyebrow>In person</Eyebrow>
           <h2 className="mt-4 text-3xl font-extrabold tracking-tight sm:text-4xl">Bring Anthony to you.</h2>
           <p className="mt-3 text-[15px] leading-relaxed text-muted sm:text-base">
-            Every booking is tailored to you, so each one is quoted individually.
+            Work with Anthony one-to-one at a set monthly price, or bring him to your workplace or event — tailored
+            to you and quoted individually.
           </p>
         </div>
-        <div className="mt-10 grid grid-cols-1 gap-4 md:grid-cols-3">
+        <CoachingCard />
+        <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2">
           {IN_PERSON_SERVICES.map((service) => (
             <div key={service.title} className="flex flex-col border border-rule-border p-6">
               <span className="h-[3px] w-10 bg-brand-accent-vivid" aria-hidden />
@@ -259,6 +265,112 @@ function InPerson() {
         </div>
       </div>
     </section>
+  );
+}
+
+/**
+ * The featured one-to-one coaching offer -- the flyer's structure (badge, price,
+ * "what you get", apply CTA) translated into the Modernist system: square
+ * edges, no glow, the same vivid-red frame and edge badge as the annual Pro card.
+ */
+function CoachingCard() {
+  return (
+    <div className="relative mt-12 border-2 border-brand-accent-vivid bg-background">
+      <span className="absolute -top-3 left-5 bg-brand-accent px-3 py-1 text-[11px] font-extrabold uppercase tracking-[0.16em] text-brand-accent-foreground sm:left-8">
+        {COACHING.badge}
+      </span>
+
+      <div className="grid grid-cols-1 lg:grid-cols-[1fr_1.1fr]">
+        <div className="flex flex-col px-6 pb-8 pt-10 sm:px-10 sm:pb-10">
+          <span className="h-[3px] w-10 bg-brand-accent-vivid" aria-hidden />
+          <h3 className="mt-4 text-2xl font-extrabold tracking-tight sm:text-3xl">{COACHING.title}</h3>
+          <p className="mt-4 text-lg font-extrabold leading-snug tracking-tight">{COACHING.tagline}</p>
+          <p className="mt-3 text-sm leading-relaxed text-muted sm:text-[15px]">{COACHING.blurb}</p>
+
+          <p className="mt-8 flex items-baseline gap-1.5">
+            <span className="text-5xl font-extrabold tracking-tight">{formatGbp(COACHING_MONTHLY_PENCE)}</span>
+            <span className="text-sm font-semibold text-muted">/ month</span>
+          </p>
+
+          <div className="mt-7 flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-6 lg:flex-col lg:items-start lg:gap-5">
+            <a
+              href={COACHING.applyHref}
+              className="inline-flex min-h-[52px] w-full items-center justify-center whitespace-nowrap bg-brand-accent px-6 py-3 text-sm font-extrabold uppercase tracking-wide text-brand-accent-foreground transition-colors hover:bg-brand-accent-deep sm:w-auto"
+            >
+              {COACHING.applyCta} →
+            </a>
+            <Link
+              href={COACHING.learnMoreHref}
+              className="whitespace-nowrap text-center text-sm font-extrabold uppercase tracking-wide text-brand-accent-deep underline-offset-4 hover:underline sm:text-left"
+            >
+              Learn more →
+            </Link>
+          </div>
+        </div>
+
+        <div className="border-t border-rule-hairline px-6 py-8 sm:px-10 sm:py-10 lg:border-l lg:border-t-0">
+          <p className="text-xs font-extrabold uppercase tracking-[0.2em] text-muted">What you get</p>
+          <ul className="mt-6 divide-y divide-rule-hairline">
+            {COACHING.includes.map((item) => (
+              <li key={item.title} className="flex gap-4 py-5 first:pt-0 last:pb-0">
+                <span
+                  className="flex h-11 w-11 shrink-0 items-center justify-center bg-brand-accent/10 text-brand-accent-deep"
+                  aria-hidden
+                >
+                  <CoachingIconSvg icon={item.icon} />
+                </span>
+                <div>
+                  <p className="font-extrabold leading-snug tracking-tight">{item.title}</p>
+                  <p className="mt-1 text-sm leading-relaxed text-muted">{item.blurb}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+
+      <div className="border-t border-rule-hairline px-6 py-7 sm:px-10">
+        <div className="border-l-2 border-brand-accent-vivid pl-5">
+          <p className="text-base font-extrabold tracking-tight sm:text-lg">{COACHING.closingHeadline}</p>
+          <p className="mt-1 text-sm leading-relaxed text-muted">{COACHING.closingNote}</p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Line icons for the coaching "what you get" list (decorative; square caps to match the Check mark). */
+function CoachingIconSvg({ icon }: { icon: CoachingIcon }) {
+  const paths: Record<CoachingIcon, React.ReactNode> = {
+    // Calendar
+    calendar: (
+      <>
+        <rect x="3.5" y="5" width="17" height="15.5" />
+        <path d="M3.5 10h17M8 3v4M16 3v4M8 14h2M14 14h2M8 17h2" />
+      </>
+    ),
+    // Speech bubble (a generic chat mark, not the WhatsApp logo)
+    chat: <path d="M4 4.5h16v11.5h-9l-5 4v-4H4z" />,
+    // Target
+    target: (
+      <>
+        <circle cx="12" cy="12" r="8.5" />
+        <circle cx="12" cy="12" r="4.5" />
+        <circle cx="12" cy="12" r="0.75" fill="currentColor" />
+      </>
+    ),
+    // Laptop
+    laptop: (
+      <>
+        <rect x="5" y="5" width="14" height="10" />
+        <path d="M2.5 19h19" />
+      </>
+    ),
+  };
+  return (
+    <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="square">
+      {paths[icon]}
+    </svg>
   );
 }
 

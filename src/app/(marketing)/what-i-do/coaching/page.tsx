@@ -1,5 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
+import { formatGbp } from "@/lib/billing/plans";
+import { COACHING_MONTHLY_PENCE } from "@/components/marketing/pricing/data";
 
 // Real copy from neverthrowinthetowel.com's One-to-One Coaching page,
 // ported over verbatim -- see the conversation this shipped from for source
@@ -61,6 +63,11 @@ export default function CoachingPage() {
         <p className="mx-auto mt-3 max-w-xl text-sm text-brand-foreground/70">
           Book your first 1-to-1 session with Anthony today and take the first step towards lasting growth, clarity,
           and confidence.
+        </p>
+        {/* Same constant as the /pricing coaching card, so the two never disagree. */}
+        <p className="mt-6 flex items-baseline justify-center gap-1.5">
+          <span className="text-4xl font-extrabold tracking-tight">{formatGbp(COACHING_MONTHLY_PENCE)}</span>
+          <span className="text-sm font-semibold text-brand-foreground/70">/ month</span>
         </p>
         <a
           href={CONTACT_MAILTO}
