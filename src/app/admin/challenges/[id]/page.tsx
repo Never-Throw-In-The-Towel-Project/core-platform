@@ -52,10 +52,10 @@ export default async function AdminChallengeEditorPage({ params }: { params: Pro
   const nextDayIndex = days.reduce((max, d) => Math.max(max, d.day_index), 0) + 1;
 
   return (
-    <main className="mx-auto max-w-2xl px-6 py-12">
+    <main className="mx-auto max-w-2xl px-4 py-12 sm:px-6">
       <Link
         href="/admin/challenges"
-        className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-brand-accent-deep hover:underline"
+        className="-my-2 inline-block py-2 text-[11px] font-extrabold uppercase tracking-[0.16em] text-brand-accent-deep hover:underline"
       >
         ← All challenges
       </Link>
@@ -65,7 +65,7 @@ export default async function AdminChallengeEditorPage({ params }: { params: Pro
       <h1 className="mt-1 text-2xl font-extrabold tracking-tight">{challenge.title}</h1>
       {challenge.summary && <p className="mt-1 text-sm text-muted">{challenge.summary}</p>}
       <p className="mt-2">
-        <Link href={`/challenges/${challenge.id}`} className="text-xs font-semibold text-muted underline underline-offset-2 hover:text-foreground">
+        <Link href={`/challenges/${challenge.id}`} className="-my-2 inline-block py-2 text-xs font-semibold text-muted underline underline-offset-2 hover:text-foreground">
           Preview member view →
         </Link>
       </p>

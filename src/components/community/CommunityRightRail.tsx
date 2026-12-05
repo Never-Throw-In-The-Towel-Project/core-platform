@@ -13,7 +13,7 @@ export function CommunityRightRail({ displayName }: { displayName: string }) {
         </p>
         <Link
           href="/settings#community-guidelines"
-          className="mt-2 inline-block text-xs font-bold uppercase tracking-wide text-brand-accent-deep"
+          className="inline-flex min-h-10 items-center text-xs font-bold uppercase tracking-wide text-brand-accent-deep lg:mt-2 lg:min-h-0"
         >
           Read the full guidelines →
         </Link>

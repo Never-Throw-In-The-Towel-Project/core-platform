@@ -268,7 +268,7 @@ export default async function JourneyPage() {
               return (
                 <div key={review.id} className="border-t border-rule-hairline py-5">
                   <div className="flex items-start justify-between gap-4">
-                    <div>
+                    <div className="min-w-0 break-words">
                       <p className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-brand-accent-deep">
                         Week {stats.weeklyReviews - i} · {formatWeekRange(review.week_start_date)}
                       </p>
@@ -333,7 +333,7 @@ export default async function JourneyPage() {
               className="block border border-rule-hairline p-4 transition-colors hover:bg-foreground/[0.03]"
             >
               <p className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-muted">Company challenge</p>
-              <p className="mt-1 font-extrabold">{activeChallenge.title}</p>
+              <p className="mt-1 font-extrabold break-words">{activeChallenge.title}</p>
               <p className="mt-1 text-sm font-semibold text-brand-accent-deep">See the team&apos;s progress →</p>
             </Link>
           )}
@@ -366,7 +366,7 @@ export default async function JourneyPage() {
                 ) : (
                   <Link
                     href="/weekly-review"
-                    className="mt-3 inline-block bg-brand-accent px-4 py-2 text-sm font-extrabold uppercase tracking-wide text-brand-accent-foreground"
+                    className="mt-3 inline-block bg-brand-accent px-4 py-2 pointer-coarse:py-3 text-sm font-extrabold uppercase tracking-wide text-brand-accent-foreground"
                   >
                     Start review
                   </Link>
@@ -408,7 +408,7 @@ function MilestoneCard({
         <p className="mt-1 text-muted">Completed {review.period_end}</p>
         <Link
           href={REVIEW_ROUTES[type]}
-          className="mt-2 inline-block text-xs font-extrabold uppercase tracking-wide text-brand-accent-deep"
+          className="-mt-1 -mb-3 inline-block py-3 text-xs font-extrabold uppercase tracking-wide text-brand-accent-deep"
         >
           Read it back →
         </Link>
@@ -439,7 +439,7 @@ function MilestoneCard({
     <div className="border-2 border-brand-accent bg-brand-background p-4 text-sm text-brand-foreground">
       <p className="text-lg font-extrabold leading-tight tracking-tight">{REVIEW_LABEL[type]}</p>
       {remaining === 0 ? (
-        <Link href={REVIEW_START_ROUTES[type]} className="mt-1 inline-block font-semibold text-brand-accent-light underline">
+        <Link href={REVIEW_START_ROUTES[type]} className="-mt-2 -mb-3 inline-block py-3 font-semibold text-brand-accent-light underline">
           Ready to complete →
         </Link>
       ) : (

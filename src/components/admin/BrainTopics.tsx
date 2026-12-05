@@ -65,7 +65,7 @@ export function BrainTopics({ topics }: { topics: ContentTopicWithCount[] }) {
         <button
           type="submit"
           disabled={pending || !newLabel.trim()}
-          className="bg-brand-accent px-4 py-2 text-sm font-extrabold uppercase tracking-wide text-brand-accent-foreground disabled:opacity-50"
+          className="bg-brand-accent px-4 py-2 text-sm font-extrabold uppercase tracking-wide text-brand-accent-foreground disabled:opacity-50 pointer-coarse:min-h-10"
         >
           Add
         </button>
@@ -78,13 +78,13 @@ export function BrainTopics({ topics }: { topics: ContentTopicWithCount[] }) {
             const changed = draft.trim().length > 0 && draft.trim() !== t.label;
             return (
               <li key={t.id} className="flex flex-wrap items-center gap-2 py-2">
-                <div className="flex shrink-0 flex-col leading-none">
+                <div className="flex shrink-0 flex-col leading-none pointer-coarse:flex-row pointer-coarse:gap-1">
                   <button
                     type="button"
                     aria-label={`Move ${t.label} up`}
                     disabled={pending || i === 0}
                     onClick={() => run(() => moveTopicAction({ id: t.id, direction: "up" }))}
-                    className="text-xs text-muted hover:text-foreground disabled:opacity-30"
+                    className="text-xs text-muted hover:text-foreground disabled:opacity-30 pointer-coarse:h-10 pointer-coarse:w-10 pointer-coarse:border pointer-coarse:border-rule-border"
                   >
                     ▲
                   </button>
@@ -93,7 +93,7 @@ export function BrainTopics({ topics }: { topics: ContentTopicWithCount[] }) {
                     aria-label={`Move ${t.label} down`}
                     disabled={pending || i === topics.length - 1}
                     onClick={() => run(() => moveTopicAction({ id: t.id, direction: "down" }))}
-                    className="text-xs text-muted hover:text-foreground disabled:opacity-30"
+                    className="text-xs text-muted hover:text-foreground disabled:opacity-30 pointer-coarse:h-10 pointer-coarse:w-10 pointer-coarse:border pointer-coarse:border-rule-border"
                   >
                     ▼
                   </button>
@@ -103,7 +103,7 @@ export function BrainTopics({ topics }: { topics: ContentTopicWithCount[] }) {
                   value={draft}
                   onChange={(e) => setDrafts((d) => ({ ...d, [t.id]: e.target.value }))}
                   maxLength={40}
-                  className="min-w-0 flex-1 border border-rule-border bg-transparent px-3 py-1.5 text-sm"
+                  className="min-w-40 flex-1 border border-rule-border bg-transparent px-3 py-1.5 text-sm"
                 />
                 <span className="shrink-0 text-xs text-muted">
                   {t.count} {t.count === 1 ? "piece" : "pieces"}
@@ -113,7 +113,7 @@ export function BrainTopics({ topics }: { topics: ContentTopicWithCount[] }) {
                     type="button"
                     disabled={pending}
                     onClick={() => run(() => renameTopicAction({ id: t.id, label: draft.trim() }), "Saved.")}
-                    className="shrink-0 border border-foreground px-2 py-1 text-[11px] font-extrabold uppercase tracking-wide disabled:opacity-50"
+                    className="shrink-0 border border-foreground px-2 py-1 text-[11px] font-extrabold uppercase tracking-wide disabled:opacity-50 pointer-coarse:min-h-10"
                   >
                     Save
                   </button>
@@ -126,7 +126,7 @@ export function BrainTopics({ topics }: { topics: ContentTopicWithCount[] }) {
                       run(() => deleteTopicAction({ id: t.id }));
                     }
                   }}
-                  className="shrink-0 text-[11px] font-extrabold uppercase tracking-wide text-brand-accent-deep hover:underline disabled:opacity-50"
+                  className="shrink-0 text-[11px] font-extrabold uppercase tracking-wide text-brand-accent-deep hover:underline disabled:opacity-50 pointer-coarse:min-h-10"
                 >
                   Remove
                 </button>

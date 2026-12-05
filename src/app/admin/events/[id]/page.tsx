@@ -32,10 +32,10 @@ export default async function AdminEventEditorPage({ params }: { params: Promise
   const waitlisted = bookings.filter((b) => b.status === "waitlisted");
 
   return (
-    <main className="mx-auto max-w-4xl px-6 py-12">
+    <main className="mx-auto max-w-4xl px-4 py-12 sm:px-6">
       <Link
         href="/admin/events"
-        className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-brand-accent-deep hover:underline"
+        className="-my-2 inline-block py-2 text-[11px] font-extrabold uppercase tracking-[0.16em] text-brand-accent-deep hover:underline"
       >
         ← All events
       </Link>
@@ -53,7 +53,7 @@ export default async function AdminEventEditorPage({ params }: { params: Promise
       <p className="mt-2">
         <Link
           href={`/events/${event.slug}`}
-          className="text-xs font-semibold text-muted underline underline-offset-2 hover:text-foreground"
+          className="-my-2 inline-block py-2 text-xs font-semibold text-muted underline underline-offset-2 hover:text-foreground"
         >
           Preview member view →
         </Link>

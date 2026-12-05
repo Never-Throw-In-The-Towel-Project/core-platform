@@ -15,7 +15,7 @@ export default async function LoginPage({
   const company = await resolveCompanyForHost(headerList.get("host") ?? "");
 
   return (
-    <main className="flex flex-1 flex-col items-center justify-center gap-6 px-6 py-24">
+    <main className="flex flex-1 flex-col items-center justify-center gap-6 px-6 py-12 sm:py-24">
       <div className="flex items-center gap-3">
         <Image src="/logo-mark.png" alt="Never Throw In The Towel" width={64} height={65} />
         {company?.logo_url && (

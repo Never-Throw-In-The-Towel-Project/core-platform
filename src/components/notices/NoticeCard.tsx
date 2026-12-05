@@ -72,13 +72,13 @@ export function NoticeCard({ data, embed = true }: { data: NoticeCardData; embed
       ) : null}
 
       <div className="p-5">
-        <h3 className="text-lg font-extrabold leading-tight tracking-tight">{title || "Untitled notice"}</h3>
-        {body ? <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-foreground/90">{body}</p> : null}
+        <h3 className="text-lg font-extrabold leading-tight tracking-tight break-words">{title || "Untitled notice"}</h3>
+        {body ? <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed break-words text-foreground/90">{body}</p> : null}
         {ctaUrl ? (
           <a
             href={ctaUrl}
             {...(isHttp(ctaUrl) ? { target: "_blank", rel: "noopener noreferrer" } : {})}
-            className="mt-4 inline-flex bg-brand-accent px-5 py-2.5 text-sm font-extrabold uppercase tracking-wide text-brand-accent-foreground transition-opacity hover:opacity-90"
+            className="mt-4 inline-flex bg-brand-accent px-5 py-2.5 pointer-coarse:py-3 text-sm font-extrabold uppercase tracking-wide text-brand-accent-foreground transition-opacity hover:opacity-90"
           >
             {ctaLabel?.trim() || "Find out more"}
           </a>

@@ -66,12 +66,12 @@ export function EditCompanyForm({
         <p className="text-xs text-muted">Where this company&apos;s &ldquo;Ask for Support&rdquo; alerts route.</p>
         <label className="block text-sm">
           Name
-          <input name="supportContactName" type="text" maxLength={120} defaultValue={company.support_contact_name ?? ""} className="mt-1 w-full border border-rule-border bg-transparent px-3 py-2" />
+          <input name="supportContactName" type="text" maxLength={120} autoCapitalize="words" defaultValue={company.support_contact_name ?? ""} className="mt-1 w-full border border-rule-border bg-transparent px-3 py-2" />
         </label>
         <div className="flex flex-col gap-3 sm:flex-row">
           <label className="block flex-1 text-sm">
             Email
-            <input name="supportContactEmail" type="email" defaultValue={company.support_contact_email ?? ""} className="mt-1 w-full border border-rule-border bg-transparent px-3 py-2" />
+            <input name="supportContactEmail" type="email" autoCapitalize="none" spellCheck={false} defaultValue={company.support_contact_email ?? ""} className="mt-1 w-full border border-rule-border bg-transparent px-3 py-2" />
           </label>
           <label className="block flex-1 text-sm">
             Phone
@@ -92,7 +92,7 @@ export function EditCompanyForm({
       <button
         type="submit"
         disabled={isPending}
-        className="bg-brand-accent px-4 py-2 text-sm font-extrabold uppercase tracking-wide text-brand-accent-foreground disabled:opacity-50"
+        className="bg-brand-accent px-4 py-2 pointer-coarse:py-3 text-sm font-extrabold uppercase tracking-wide text-brand-accent-foreground disabled:opacity-50"
       >
         {isPending ? "Saving…" : "Save changes"}
       </button>

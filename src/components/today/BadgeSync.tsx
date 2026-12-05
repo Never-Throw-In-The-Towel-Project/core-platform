@@ -31,7 +31,7 @@ export function BadgeSync() {
       role="status"
       className="mb-4 flex items-center justify-between gap-3 border border-brand-accent px-4 py-2.5 text-sm"
     >
-      <p className="font-semibold">
+      <p className="min-w-0 font-semibold">
         <span aria-hidden="true">🎉 </span>
         New badge{earned.length > 1 ? "s" : ""} earned: {labels}
       </p>
@@ -39,7 +39,7 @@ export function BadgeSync() {
         type="button"
         onClick={() => setDismissed(true)}
         aria-label="Dismiss"
-        className="shrink-0 text-lg leading-none text-muted transition-colors hover:text-foreground"
+        className="-my-2 -mr-3 flex h-10 w-10 shrink-0 items-center justify-center text-lg leading-none text-muted transition-colors hover:text-foreground"
       >
         <span aria-hidden="true">×</span>
       </button>

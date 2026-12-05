@@ -38,7 +38,7 @@ export default async function EditContentPage({ params }: { params: Promise<{ id
   if (!item) notFound();
 
   return (
-    <main className="mx-auto max-w-2xl px-6 py-12">
+    <main className="mx-auto max-w-2xl px-4 py-12 sm:px-6">
       <Link
         href="/admin/content"
         className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-brand-accent-deep hover:underline"

@@ -56,7 +56,7 @@ export function ScheduleControl({
         defaultValue={scheduledFor ?? ""}
         disabled={pending}
         onChange={() => formRef.current?.requestSubmit()}
-        className="border border-rule-border bg-transparent px-2 py-1.5 text-xs text-foreground disabled:opacity-50"
+        className="border border-rule-border bg-transparent px-2 py-1.5 text-xs text-foreground disabled:opacity-50 pointer-coarse:min-h-10"
       />
       {scheduledFor && (
         <button
@@ -66,7 +66,7 @@ export function ScheduleControl({
             formRef.current?.requestSubmit();
           }}
           disabled={pending}
-          className="text-[10px] font-extrabold uppercase tracking-[0.12em] text-muted hover:text-foreground disabled:opacity-50"
+          className="text-[10px] font-extrabold uppercase tracking-[0.12em] text-muted hover:text-foreground disabled:opacity-50 pointer-coarse:min-h-10 pointer-coarse:px-2"
         >
           Clear
         </button>

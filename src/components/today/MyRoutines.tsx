@@ -42,7 +42,7 @@ export function MyRoutines({ routines }: { routines: TodayRoutine[] }) {
         </p>
         <Link
           href="/routines"
-          className="mt-3 inline-block text-xs font-extrabold uppercase tracking-wide text-brand-accent-deep"
+          className="-mb-3 inline-block py-3 text-xs font-extrabold uppercase tracking-wide text-brand-accent-deep"
         >
           Add a routine →
         </Link>
@@ -81,7 +81,7 @@ export function MyRoutines({ routines }: { routines: TodayRoutine[] }) {
               >
                 {r.done ? "✓" : ""}
               </span>
-              <span className={"flex-1 text-sm font-semibold leading-snug" + (r.done ? " text-muted line-through" : "")}>
+              <span className={"min-w-0 flex-1 break-words text-sm font-semibold leading-snug" + (r.done ? " text-muted line-through" : "")}>
                 {r.label}
               </span>
               {r.time && <span className="shrink-0 text-xs text-muted">{r.time}</span>}
@@ -92,7 +92,7 @@ export function MyRoutines({ routines }: { routines: TodayRoutine[] }) {
 
       <div className="mt-3 flex items-center justify-between">
         <p className="text-[11px] text-muted">Private to you.</p>
-        <Link href="/routines" className="text-[11px] font-extrabold uppercase tracking-wide text-brand-accent-deep">
+        <Link href="/routines" className="-my-3 py-3 text-[11px] font-extrabold uppercase tracking-wide text-brand-accent-deep">
           Manage →
         </Link>
       </div>

@@ -21,9 +21,12 @@ export function ResumeShelf({ items }: { items: ResumeItem[] }) {
       <h2 className="mt-1 text-2xl font-extrabold tracking-tight">Pick up where you left off.</h2>
       <div className="mt-3 border-t border-brand-accent" />
 
-      <ul className="mt-5 flex gap-4 overflow-x-auto pb-2">
+      {/* Below lg the row bleeds through the Library's px-6 gutter to the screen
+          edges (padding + scroll-padding keep the first card aligned); w-56 leaves
+          a peek of the next card even on a 320px phone. */}
+      <ul className="-mx-6 mt-5 flex snap-x snap-proximity scroll-px-6 gap-4 overflow-x-auto overscroll-x-contain px-6 pb-2 lg:mx-0 lg:scroll-px-0 lg:px-0">
         {items.map((resume) => (
-          <li key={resume.item.id} className="w-64 shrink-0 sm:w-72">
+          <li key={resume.item.id} className="w-56 shrink-0 snap-start sm:w-72">
             <ResumeCard resume={resume} />
           </li>
         ))}

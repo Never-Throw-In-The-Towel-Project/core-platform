@@ -43,7 +43,7 @@ export function BrandColourFields({
           name="useDefaultColours"
           checked={useDefaultColours}
           onChange={(e) => setUseDefaultColours(e.target.checked)}
-          className="h-4 w-4"
+          className="h-4 w-4 shrink-0"
         />
         Use the NTITT default colours
       </label>
@@ -55,7 +55,7 @@ export function BrandColourFields({
               name="primaryColor"
               type="color"
               defaultValue={initialPrimary ?? defaultPrimaryColor}
-              className="mt-1 block h-9 w-16 border border-rule-border bg-transparent"
+              className="mt-1 block h-9 pointer-coarse:h-11 w-16 border border-rule-border bg-transparent"
             />
           </label>
           <label className="text-sm">
@@ -64,7 +64,7 @@ export function BrandColourFields({
               name="accentColor"
               type="color"
               defaultValue={initialAccent ?? ACCENT_START}
-              className="mt-1 block h-9 w-16 border border-rule-border bg-transparent"
+              className="mt-1 block h-9 pointer-coarse:h-11 w-16 border border-rule-border bg-transparent"
             />
           </label>
         </div>

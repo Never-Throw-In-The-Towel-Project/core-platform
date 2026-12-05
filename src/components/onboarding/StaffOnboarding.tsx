@@ -76,7 +76,7 @@ function WelcomeStep({
       <div className="mx-auto flex w-full max-w-sm flex-1 flex-col px-6 py-10">
         <Image src="/logo-mark.png" alt="Never Throw In The Towel" width={56} height={57} />
         <p className="mt-6 text-[10px] font-extrabold uppercase tracking-[0.14em] text-muted">Step 1 of 3</p>
-        <h1 className="mt-3 text-3xl leading-tight font-extrabold uppercase">
+        <h1 className="mt-3 text-3xl leading-tight font-extrabold uppercase break-words">
           {isHr ? `Welcome to ${companyName} Workspace` : "Welcome to NTITT Admin"}
         </h1>
         {isHr ? (
@@ -184,7 +184,7 @@ function PasswordStep({ onContinue }: { onContinue: () => void }) {
               >
                 {isPending ? "Saving…" : "Set password"}
               </button>
-              <button type="button" onClick={onContinue} className="text-sm text-muted underline">
+              <button type="button" onClick={onContinue} className="pointer-coarse:min-h-10 text-sm text-muted underline">
                 Skip for now
               </button>
             </div>

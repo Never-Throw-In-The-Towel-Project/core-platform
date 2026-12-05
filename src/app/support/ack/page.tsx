@@ -66,7 +66,7 @@ export default async function SupportAckPage({
             <input type="hidden" name="token" value={token} />
             <button
               type="submit"
-              className="inline-flex bg-brand-accent px-6 py-3 text-sm font-extrabold uppercase tracking-wide text-brand-accent-foreground transition-opacity hover:opacity-90"
+              className="inline-flex w-full justify-center bg-brand-accent px-6 py-3 text-center text-sm font-extrabold uppercase tracking-wide text-brand-accent-foreground transition-opacity hover:opacity-90 sm:w-auto"
             >
               I’ve got this — mark handled
             </button>

@@ -69,7 +69,7 @@ export function PickedForYouCarousel({ items }: { items: ContentItem[] }) {
         </div>
 
         {/* CAROUSEL layout toggle. */}
-        <div className="flex shrink-0 items-center gap-2 text-[11px] font-extrabold uppercase tracking-wide">
+        <div className="flex shrink-0 flex-wrap items-center gap-2 text-[11px] font-extrabold uppercase tracking-wide">
           <span className="text-muted">Carousel</span>
           <div className="flex border border-rule-border" role="group" aria-label="Carousel layout">
             {MODES.map((m) => {
@@ -147,8 +147,10 @@ function StackCarousel({
           const item = items[idx];
 
           if (offset === 0) {
+            // max-w-full: at 320px the row (after pr-24) is only ~176px wide, so an
+            // uncapped w-52 lead would slide under the ‹ › pager in the gutter.
             return (
-              <div key={offset} className={`${width} shrink-0`}>
+              <div key={offset} className={`${width} max-w-full shrink-0`}>
                 <LinkTile item={item} height="h-[22rem]" focused showInfo />
               </div>
             );
@@ -201,15 +203,21 @@ function StackArrow({ dir, disabled, onClick }: { dir: "prev" | "next"; disabled
   );
 }
 
+// The scrolling rows (Anchor's strip, Strip mode). Below lg they bleed through
+// the Library's px-6 gutter to the screen edges -- padding + scroll-padding keep
+// the first card aligned with the page -- so a card isn't cut off mid-gutter.
+const STRIP_SCROLLER =
+  "-mx-6 flex snap-x snap-proximity scroll-px-6 gap-4 overflow-x-auto overscroll-x-contain px-6 pb-2 lg:mx-0 lg:scroll-px-0 lg:px-0";
+
 function AnchorCarousel({ items }: { items: ContentItem[] }) {
   const [anchor, ...rest] = items;
   return (
     <div className="grid gap-4 lg:grid-cols-[24rem_minmax(0,1fr)]">
       <LinkTile item={anchor} height="h-[22rem]" focused showInfo />
       {rest.length > 0 && (
-        <div className="flex gap-4 overflow-x-auto pb-2">
+        <div className={STRIP_SCROLLER}>
           {rest.map((item) => (
-            <div key={item.id} className="w-56 shrink-0">
+            <div key={item.id} className="w-56 shrink-0 snap-start">
               <LinkTile item={item} height="h-[19rem]" />
             </div>
           ))}
@@ -221,9 +229,9 @@ function AnchorCarousel({ items }: { items: ContentItem[] }) {
 
 function StripCarousel({ items }: { items: ContentItem[] }) {
   return (
-    <div className="flex gap-4 overflow-x-auto pb-2">
+    <div className={STRIP_SCROLLER}>
       {items.map((item) => (
-        <div key={item.id} className="w-56 shrink-0">
+        <div key={item.id} className="w-56 shrink-0 snap-start">
           <LinkTile item={item} height="h-[19rem]" />
         </div>
       ))}
@@ -256,7 +264,7 @@ function LinkTile({
           <p className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-brand-accent-light-2">
             {eyebrowFor(item)}
           </p>
-          <p className="mt-1 font-extrabold leading-tight tracking-tight">{item.title}</p>
+          <p className="mt-1 font-extrabold leading-tight tracking-tight break-words">{item.title}</p>
           {item.summary && <p className="mt-1 line-clamp-2 text-sm text-muted">{item.summary}</p>}
         </div>
       )}
@@ -280,7 +288,7 @@ function TileVisual({ item, height }: { item: ContentItem; height: string }) {
           className="absolute inset-0 h-full w-full object-cover opacity-20 transition-opacity duration-300 group-hover:opacity-30"
         />
       )}
-      <h3 className="relative text-xl font-extrabold uppercase leading-[0.95] tracking-tight sm:text-2xl">
+      <h3 className="relative text-xl font-extrabold uppercase leading-[0.95] tracking-tight break-words sm:text-2xl">
         {item.title}
       </h3>
       <div className="relative mt-auto flex items-center justify-between pt-6">

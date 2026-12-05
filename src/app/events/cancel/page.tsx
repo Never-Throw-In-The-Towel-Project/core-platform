@@ -8,7 +8,7 @@ import { cancelGuestBooking } from "@/lib/actions/events";
 // link-scanner auto-fetching the cancel link can't drop the guest's booking.
 export const dynamic = "force-dynamic";
 
-const LINK = "text-[11px] font-extrabold uppercase tracking-[0.16em] text-brand-accent-deep hover:underline";
+const LINK = "inline-flex pointer-coarse:min-h-10 items-center text-[11px] font-extrabold uppercase tracking-[0.16em] text-brand-accent-deep hover:underline";
 
 export default async function CancelGuestBookingPage({
   searchParams,
@@ -37,7 +37,7 @@ export default async function CancelGuestBookingPage({
           </p>
           <h1 className="mt-1.5 text-2xl font-extrabold tracking-tight">Cancel your booking?</h1>
           <p className="mt-4 text-sm text-muted">
-            You’re about to cancel your place for <strong className="text-foreground">{ctx.title}</strong>. If anyone
+            You’re about to cancel your place for <strong className="text-foreground break-words">{ctx.title}</strong>. If anyone
             is waiting, your spot goes to the next person in line.
           </p>
 
@@ -46,7 +46,7 @@ export default async function CancelGuestBookingPage({
             <input type="hidden" name="token" value={token} />
             <button
               type="submit"
-              className="inline-flex border border-brand-accent-deep px-6 py-3 text-sm font-extrabold uppercase tracking-wide text-brand-accent-deep transition-colors hover:bg-brand-accent-deep hover:text-brand-accent-foreground"
+              className="inline-flex w-full justify-center border border-brand-accent-deep px-6 py-3 text-sm font-extrabold uppercase tracking-wide text-brand-accent-deep transition-colors hover:bg-brand-accent-deep hover:text-brand-accent-foreground sm:w-auto"
             >
               Yes, cancel my booking
             </button>

@@ -32,6 +32,8 @@ export function RevokePendingInviteForm({ action }: { action: RevokeAction }) {
           name="email"
           type="email"
           required
+          autoCapitalize="none"
+          spellCheck={false}
           className="mt-1 w-full border border-rule-border bg-transparent px-3 py-2"
         />
       </label>
@@ -40,7 +42,7 @@ export function RevokePendingInviteForm({ action }: { action: RevokeAction }) {
       <button
         type="submit"
         disabled={isPending}
-        className="border border-rule-border px-4 py-2 text-sm font-extrabold uppercase tracking-wide disabled:opacity-50"
+        className="border border-rule-border px-4 py-2 pointer-coarse:py-3 text-sm font-extrabold uppercase tracking-wide disabled:opacity-50"
       >
         {isPending ? "Revoking…" : "Revoke invite"}
       </button>

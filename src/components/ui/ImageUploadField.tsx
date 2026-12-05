@@ -60,7 +60,7 @@ export function ImageUploadField({
           <button
             type="button"
             onClick={onRemove}
-            className="text-[11px] font-extrabold uppercase tracking-wide text-brand-accent-deep hover:underline"
+            className="-my-2 py-2 text-[11px] font-extrabold uppercase tracking-wide text-brand-accent-deep hover:underline"
           >
             Remove
           </button>
@@ -115,7 +115,15 @@ export function ImageUploadField({
               <path d="M4 18l5-5 4 4 3.5-3.5L20 16" stroke="currentColor" strokeWidth="1.5" fill="none" />
             </svg>
             <span className="text-sm font-semibold text-foreground">
-              {uploading ? "Uploading…" : "Click to upload or drag an image here"}
+              {uploading ? (
+                "Uploading…"
+              ) : (
+                <>
+                  {/* Touch screens can't click or drag a file: say "tap" there. */}
+                  <span className="pointer-coarse:hidden">Click to upload or drag an image here</span>
+                  <span className="hidden pointer-coarse:inline">Tap to choose an image</span>
+                </>
+              )}
             </span>
             <span className="text-xs text-muted">JPEG, PNG, WebP or GIF</span>
           </label>

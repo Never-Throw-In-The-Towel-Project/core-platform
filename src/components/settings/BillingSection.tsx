@@ -20,7 +20,7 @@ function fmtDate(iso: string | null): string {
 const H2 = "text-[10px] font-extrabold uppercase tracking-[0.14em] text-muted";
 const PRIMARY =
   "bg-brand-accent px-4 py-2.5 text-sm font-extrabold uppercase tracking-wide text-brand-accent-foreground disabled:opacity-50";
-const SECONDARY = "border border-rule-border px-3 py-2 text-xs font-semibold hover:bg-foreground/[0.03]";
+const SECONDARY = "pointer-coarse:min-h-10 border border-rule-border px-3 py-2 text-xs font-semibold hover:bg-foreground/[0.03]";
 
 function UpgradeButtons() {
   return (

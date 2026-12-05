@@ -78,7 +78,7 @@ export default async function ChallengesPage() {
                       )}
                     </div>
 
-                    <h2 className="mt-2 text-xl font-extrabold leading-tight tracking-tight">{c.title}</h2>
+                    <h2 className="mt-2 text-xl font-extrabold leading-tight tracking-tight break-words">{c.title}</h2>
                     {c.summary && <p className="mt-1 text-sm text-muted">{c.summary}</p>}
 
                     {c.enrolled && (

@@ -33,6 +33,7 @@ export function InviteStaffForm({ companies }: { companies: Pick<Company, "id" |
         <input
           name="displayName"
           type="text"
+          autoCapitalize="words"
           required
           maxLength={80}
           className="mt-1 w-full border border-rule-border bg-transparent px-3 py-2"
@@ -44,6 +45,8 @@ export function InviteStaffForm({ companies }: { companies: Pick<Company, "id" |
           name="email"
           type="email"
           required
+          autoCapitalize="none"
+          spellCheck={false}
           className="mt-1 w-full border border-rule-border bg-transparent px-3 py-2"
         />
       </label>
@@ -85,7 +88,7 @@ export function InviteStaffForm({ companies }: { companies: Pick<Company, "id" |
       <button
         type="submit"
         disabled={isPending}
-        className="bg-brand-accent px-4 py-2 text-sm font-extrabold uppercase tracking-wide text-brand-accent-foreground disabled:opacity-50"
+        className="bg-brand-accent px-4 py-2 pointer-coarse:py-3 text-sm font-extrabold uppercase tracking-wide text-brand-accent-foreground disabled:opacity-50"
       >
         {isPending ? "Sending…" : "Send invite"}
       </button>

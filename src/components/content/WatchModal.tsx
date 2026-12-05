@@ -49,22 +49,27 @@ export function WatchModal({
   const isPortrait = aspect < 1;
 
   return (
+    // Phones: edge-to-edge horizontally (the video gets the full width) and the
+    // overlay scrolls when the content is taller than the screen (short landscape
+    // phones) -- the inner box centres with my-auto instead of items-center, so
+    // an overflow never pushes Close off the top. viewport-fit=cover is on, so
+    // every edge keeps clear of the notch / home indicator.
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4 sm:p-8"
+      className="fixed inset-0 z-50 flex justify-center overflow-y-auto overscroll-contain bg-black/85 pt-[max(1rem,env(safe-area-inset-top))] pr-[env(safe-area-inset-right)] pb-[max(1rem,env(safe-area-inset-bottom))] pl-[env(safe-area-inset-left)] sm:pt-[max(2rem,env(safe-area-inset-top))] sm:pr-[max(2rem,env(safe-area-inset-right))] sm:pb-[max(2rem,env(safe-area-inset-bottom))] sm:pl-[max(2rem,env(safe-area-inset-left))]"
       role="dialog"
       aria-modal="true"
       aria-label={item.title}
       onClick={() => router.back()}
     >
       <div
-        className="relative flex max-h-full w-full max-w-5xl flex-col items-center"
+        className="relative my-auto flex w-full max-w-5xl flex-col items-center"
         onClick={(e) => e.stopPropagation()}
       >
         <button
           type="button"
           onClick={() => router.back()}
           aria-label="Close"
-          className="mb-2 -mr-2 inline-flex min-h-[40px] items-center self-end px-2 text-[11px] font-extrabold uppercase tracking-[0.16em] text-white/80 transition-colors hover:text-white"
+          className="mr-2 mb-2 inline-flex min-h-[40px] pointer-coarse:min-h-11 items-center self-end px-2 text-[11px] font-extrabold uppercase tracking-[0.16em] text-white/80 transition-colors hover:text-white sm:-mr-2"
         >
           Close ✕
         </button>
@@ -72,7 +77,7 @@ export function WatchModal({
         {item.type === "video" && item.vimeo_id ? (
           <div
             className={`overflow-hidden border-2 border-brand-accent bg-black ${
-              isPortrait ? "h-[74vh] w-auto max-w-full" : "h-auto max-h-[74vh] w-full"
+              isPortrait ? "h-[74dvh] w-auto max-w-full" : "h-auto max-h-[74dvh] w-full"
             }`}
             style={{ aspectRatio: String(aspect) }}
           >
@@ -92,11 +97,11 @@ export function WatchModal({
           <img
             src={mediaUrl}
             alt={item.title}
-            className="max-h-[78vh] max-w-full border-2 border-brand-accent object-contain"
+            className="max-h-[78dvh] max-w-full border-2 border-brand-accent object-contain"
           />
         ) : mediaUrl ? (
           <div className="flex w-full max-w-3xl flex-col items-center">
-            <div className="h-[70vh] w-full overflow-hidden border-2 border-brand-accent bg-white">
+            <div className="h-[70dvh] w-full overflow-hidden border-2 border-brand-accent bg-white">
               <iframe src={mediaUrl} title={item.title} className="h-full w-full" />
             </div>
             <a
@@ -109,14 +114,14 @@ export function WatchModal({
             </a>
           </div>
         ) : (
-          <p className="text-sm text-white/80">This content isn’t available to view right now.</p>
+          <p className="px-4 text-sm text-white/80 sm:px-0">This content isn’t available to view right now.</p>
         )}
 
-        <p className="mt-4 text-center text-lg font-extrabold leading-tight tracking-tight text-white sm:text-xl">
+        <p className="mt-4 px-4 text-center text-lg font-extrabold leading-tight tracking-tight break-words text-white sm:px-0 sm:text-xl">
           {item.title}
         </p>
         {item.tags.length > 0 && (
-          <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
+          <div className="mt-2 flex flex-wrap items-center justify-center gap-2 px-4 sm:px-0">
             {item.tags.slice(0, 4).map((tag) => (
               <span
                 key={tag}

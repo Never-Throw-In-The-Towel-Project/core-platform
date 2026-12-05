@@ -32,7 +32,7 @@ export function EventPublicCard({ event }: { event: CardEvent }) {
       {event.image_url ? (
         <div className="aspect-[16/9] w-full overflow-hidden border-b border-rule-border">
           {/* eslint-disable-next-line @next/next/no-img-element -- admin-pasted URL, not a local/optimizable asset */}
-          <img src={event.image_url} alt="" className="site-photo h-full w-full object-cover" />
+          <img src={event.image_url} alt="" loading="lazy" decoding="async" className="site-photo h-full w-full object-cover" />
         </div>
       ) : (
         <div className="flex aspect-[16/9] w-full flex-col items-center justify-center border-b border-rule-border bg-brand-background text-brand-foreground">
@@ -47,7 +47,7 @@ export function EventPublicCard({ event }: { event: CardEvent }) {
         <p className="text-[11px] font-extrabold uppercase tracking-[0.14em] text-brand-accent-deep">
           {formatEventWhen(event.starts_at, event.ends_at)}
         </p>
-        <h3 className="mt-1.5 font-extrabold leading-tight tracking-tight group-hover:text-brand-accent-deep">
+        <h3 className="mt-1.5 font-extrabold leading-tight tracking-tight break-words group-hover:text-brand-accent-deep">
           {event.title}
         </h3>
         {event.location_name && <p className="mt-1 text-sm text-muted">{event.location_name}</p>}

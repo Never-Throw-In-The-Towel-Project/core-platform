@@ -14,7 +14,7 @@ export function DeleteAccountForm() {
 
   return (
     <details className="border border-brand-accent/40 p-4">
-      <summary className="cursor-pointer text-sm font-semibold text-brand-accent-deep">Delete my account</summary>
+      <summary className="-m-4 cursor-pointer p-4 text-sm font-semibold text-brand-accent-deep">Delete my account</summary>
       <p className="mt-2 text-xs text-muted">
         This permanently erases your account and all your private data (routines, reviews, scores, steps,
         badges and your community posts). It can&apos;t be undone.

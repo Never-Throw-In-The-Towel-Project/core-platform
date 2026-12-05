@@ -30,7 +30,7 @@ export function ModerationQueueItem({
 
   return (
     <div className="border border-rule-border p-4">
-      <p className="text-xs text-muted">
+      <p className="text-xs text-muted [overflow-wrap:anywhere]">
         Reported by {report.reporterDisplayName}
         {report.reason ? `: "${report.reason}"` : ""}
       </p>
@@ -39,16 +39,18 @@ export function ModerationQueueItem({
           <>
             {authorRealName && <p className="mb-1 text-xs font-semibold text-muted">Posted by {authorRealName}</p>}
             {post.is_removed && <p className="text-xs text-muted">(already removed)</p>}
-            <p className="whitespace-pre-wrap">{post.body}</p>
+            <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{post.body}</p>
           </>
         ) : (
           <p className="text-muted">Post no longer exists.</p>
         )}
       </div>
 
-      <div className="mt-3 flex items-center gap-2">
+      {/* Phones stack Dismiss under the reason + Remove row: side by side the
+          three controls need ~350px and overflow the card. */}
+      <div className="mt-3 flex flex-col items-start gap-2 sm:flex-row sm:items-center">
         {post && (
-          <form action={removeAction} className="flex flex-1 items-center gap-2">
+          <form action={removeAction} className="flex w-full items-center gap-2 sm:w-auto sm:flex-1">
             <input type="hidden" name="postId" value={report.post_id} />
             <input type="hidden" name="reportId" value={report.id} />
             <input
@@ -57,12 +59,12 @@ export function ModerationQueueItem({
               onChange={(e) => setReason(e.target.value)}
               placeholder="Removal reason (optional)"
               aria-label="Removal reason"
-              className="flex-1 border border-rule-border bg-transparent px-2 py-1 text-xs"
+              className="min-w-0 flex-1 border border-rule-border bg-transparent px-2 py-2 text-xs sm:py-1"
             />
             <button
               type="submit"
               disabled={removePending}
-              className="shrink-0 bg-brand-accent px-3 py-1.5 text-xs font-bold uppercase tracking-wide text-brand-accent-foreground disabled:opacity-50"
+              className="shrink-0 bg-brand-accent px-3 py-1.5 pointer-coarse:py-3 text-xs font-bold uppercase tracking-wide text-brand-accent-foreground disabled:opacity-50"
             >
               {removePending ? "…" : "Remove post"}
             </button>
@@ -73,7 +75,7 @@ export function ModerationQueueItem({
           <button
             type="submit"
             disabled={dismissPending}
-            className="border border-rule-border px-3 py-1.5 text-xs font-bold uppercase tracking-wide disabled:opacity-50"
+            className="border border-rule-border px-3 py-1.5 pointer-coarse:py-3 text-xs font-bold uppercase tracking-wide disabled:opacity-50"
           >
             {dismissPending ? "…" : "Dismiss"}
           </button>

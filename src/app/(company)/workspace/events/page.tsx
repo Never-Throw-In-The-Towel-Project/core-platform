@@ -27,7 +27,7 @@ export default async function WorkspaceEventsPage() {
   }
 
   return (
-    <main className="mx-auto max-w-5xl px-6 py-8">
+    <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
       <div className="border-b-2 border-foreground pb-5">
         <h1 className="text-3xl font-extrabold tracking-tight">Events</h1>
         <p className="mt-1.5 max-w-xl text-sm text-muted">

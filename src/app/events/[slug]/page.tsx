@@ -66,7 +66,7 @@ export default async function EventDetailPage({
     <main className="mx-auto max-w-3xl px-6 py-10">
       <Link
         href="/events"
-        className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-brand-accent-deep hover:underline"
+        className="inline-flex pointer-coarse:min-h-10 items-center text-[11px] font-extrabold uppercase tracking-[0.16em] text-brand-accent-deep hover:underline"
       >
         ← All events
       </Link>
@@ -97,10 +97,10 @@ export default async function EventDetailPage({
       <p className="mt-6 text-[11px] font-extrabold uppercase tracking-[0.16em] text-brand-accent-deep">
         {formatEventWhen(event.starts_at, event.ends_at)}
       </p>
-      <h1 className="mt-1.5 text-3xl font-extrabold tracking-tight">{event.title}</h1>
+      <h1 className="mt-1.5 text-3xl font-extrabold tracking-tight break-words">{event.title}</h1>
 
       {event.location_name && (
-        <p className="mt-2 text-sm text-muted">
+        <p className="mt-2 text-sm text-muted break-words">
           {event.location_url ? (
             <a
               href={event.location_url}
@@ -128,7 +128,9 @@ export default async function EventDetailPage({
       )}
 
       {event.description && (
-        <div className="mt-5 whitespace-pre-wrap text-[15px] leading-relaxed text-foreground/90">
+        // overflow-wrap:anywhere: admin-written copy often pastes bare URLs, which
+        // pre-wrap alone can't break and would push the page sideways on a phone.
+        <div className="mt-5 whitespace-pre-wrap text-[15px] leading-relaxed text-foreground/90 [overflow-wrap:anywhere]">
           {event.description}
         </div>
       )}
@@ -153,7 +155,7 @@ export default async function EventDetailPage({
             <div className="space-y-2">
               <Link
                 href={`/login?next=${encodeURIComponent(`/events/${event.slug}`)}`}
-                className="inline-flex bg-brand-accent px-6 py-3 text-sm font-extrabold uppercase tracking-wide text-brand-accent-foreground transition-opacity hover:opacity-90"
+                className="inline-flex w-full justify-center bg-brand-accent px-6 py-3 text-center text-sm font-extrabold uppercase tracking-wide text-brand-accent-foreground transition-opacity hover:opacity-90 sm:w-auto"
               >
                 {isFull ? "Sign in to join the waitlist" : "Sign in to book"}
               </Link>

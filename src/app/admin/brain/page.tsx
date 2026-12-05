@@ -98,7 +98,7 @@ export default async function BrainPage({
   const videoCount = items.filter((i) => i.type === "video" && i.vimeo_id != null).length;
 
   return (
-    <main className="mx-auto max-w-6xl px-6 py-10">
+    <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
       <AdminPageHeader
         title="Brain"
         description="The knowledge base the AI serves from. Upload or link content of any kind — videos, PDFs, images, external links — file it into folders, tag it, and publish. Search, filter and select many at once to organise fast."
@@ -138,7 +138,7 @@ export default async function BrainPage({
         {/* ---- Main column ---- */}
         <section className="min-w-0">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-rule-hairline pb-3">
-            <h2 className="text-sm font-extrabold tracking-tight">
+            <h2 className="min-w-0 text-sm font-extrabold tracking-tight [overflow-wrap:anywhere]">
               {heading} <span className="text-muted">· {visible.length}</span>
             </h2>
             {activeFolder && <BrainFolderSettings folder={activeFolder} itemCount={visible.length} />}
@@ -227,7 +227,7 @@ function FolderLink({
     <Link
       href={href}
       aria-current={active ? "page" : undefined}
-      className={`flex items-center justify-between gap-2 border-l-2 px-3 py-2 text-sm transition-colors ${
+      className={`flex items-center justify-between gap-2 border-l-2 px-3 py-2 text-sm transition-colors pointer-coarse:py-3 ${
         active
           ? "border-brand-accent bg-foreground/[0.03] font-semibold text-foreground"
           : "border-transparent text-muted hover:text-foreground"

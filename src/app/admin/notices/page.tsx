@@ -26,7 +26,7 @@ export default async function AdminNoticesPage() {
   }
 
   return (
-    <main className="mx-auto max-w-5xl px-6 py-10">
+    <main className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
       <AdminPageHeader
         title="Notice Board"
         description="Promote a video, an image quote, or a quick message on every member’s Today page. Schedule it for a weekday, a date range, or leave it running. Drafts stay hidden until you publish."

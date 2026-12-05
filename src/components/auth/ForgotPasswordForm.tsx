@@ -25,6 +25,9 @@ export function ForgotPasswordForm() {
           type="email"
           required
           autoComplete="email"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
           className="mt-1 w-full border border-rule-border bg-transparent px-3 py-2.5"
         />
       </label>
@@ -32,7 +35,7 @@ export function ForgotPasswordForm() {
       <button
         type="submit"
         disabled={isPending}
-        className="bg-brand-accent px-4 py-2.5 text-sm font-extrabold uppercase tracking-wide text-brand-accent-foreground disabled:opacity-50"
+        className="pointer-coarse:min-h-11 bg-brand-accent px-4 py-2.5 text-sm font-extrabold uppercase tracking-wide text-brand-accent-foreground disabled:opacity-50"
       >
         {isPending ? "Sending…" : "Send reset link"}
       </button>

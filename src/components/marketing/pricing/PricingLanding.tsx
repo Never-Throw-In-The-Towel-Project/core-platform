@@ -136,7 +136,7 @@ function Individuals() {
         <p className="mx-auto mt-8 max-w-4xl text-center text-sm">
           <Link
             href="/pro"
-            className="font-extrabold uppercase tracking-wide text-brand-accent-deep underline-offset-4 hover:underline"
+            className="inline-flex pointer-coarse:min-h-11 items-center font-extrabold uppercase tracking-wide text-brand-accent-deep underline-offset-4 hover:underline"
           >
             See everything Pro includes →
           </Link>
@@ -256,7 +256,7 @@ function InPerson() {
               </p>
               <SmartLink
                 href={service.href}
-                className="mt-3 text-sm font-extrabold uppercase tracking-wide text-brand-accent-deep underline-offset-4 hover:underline"
+                className="mt-3 inline-flex pointer-coarse:min-h-11 items-center text-sm font-extrabold uppercase tracking-wide text-brand-accent-deep underline-offset-4 hover:underline"
               >
                 {service.cta} →
               </SmartLink>
@@ -276,7 +276,9 @@ function InPerson() {
 function CoachingCard() {
   return (
     <div className="relative mt-12 border-2 border-brand-accent-vivid bg-background">
-      <span className="absolute -top-3 left-5 bg-brand-accent px-3 py-1 text-[11px] font-extrabold uppercase tracking-[0.16em] text-brand-accent-foreground sm:left-8">
+      {/* max-w lets the long badge wrap inside the card on narrow phones (~33
+          wide-tracked caps run ~310px, past a 320-375px card) instead of overflowing. */}
+      <span className="absolute -top-3 left-5 max-w-[calc(100%-2.5rem)] bg-brand-accent px-3 py-1 text-[11px] font-extrabold uppercase tracking-[0.16em] text-brand-accent-foreground sm:left-8">
         {COACHING.badge}
       </span>
 
@@ -287,8 +289,8 @@ function CoachingCard() {
           <p className="mt-4 text-lg font-extrabold leading-snug tracking-tight">{COACHING.tagline}</p>
           <p className="mt-3 text-sm leading-relaxed text-muted sm:text-[15px]">{COACHING.blurb}</p>
 
-          <p className="mt-8 flex items-baseline gap-1.5">
-            <span className="text-5xl font-extrabold tracking-tight">{formatGbp(COACHING_MONTHLY_PENCE)}</span>
+          <p className="mt-8 flex flex-wrap items-baseline gap-1.5">
+            <span className="text-4xl font-extrabold tracking-tight sm:text-5xl">{formatGbp(COACHING_MONTHLY_PENCE)}</span>
             <span className="text-sm font-semibold text-muted">/ month</span>
           </p>
           <p className="mt-2 text-sm text-muted">{COACHING.priceNote}</p>
@@ -296,13 +298,13 @@ function CoachingCard() {
           <div className="mt-7 flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-6 lg:flex-col lg:items-start lg:gap-5">
             <a
               href={COACHING.applyHref}
-              className="inline-flex min-h-[52px] w-full items-center justify-center whitespace-nowrap bg-brand-accent px-6 py-3 text-sm font-extrabold uppercase tracking-wide text-brand-accent-foreground transition-colors hover:bg-brand-accent-deep sm:w-auto"
+              className="inline-flex min-h-[52px] w-full items-center justify-center bg-brand-accent px-6 py-3 text-center text-sm font-extrabold uppercase tracking-wide text-brand-accent-foreground transition-colors hover:bg-brand-accent-deep sm:w-auto sm:whitespace-nowrap"
             >
               {COACHING.applyCta} →
             </a>
             <Link
               href={COACHING.learnMoreHref}
-              className="whitespace-nowrap text-center text-sm font-extrabold uppercase tracking-wide text-brand-accent-deep underline-offset-4 hover:underline sm:text-left"
+              className="inline-flex pointer-coarse:min-h-11 items-center justify-center whitespace-nowrap text-center text-sm font-extrabold uppercase tracking-wide text-brand-accent-deep underline-offset-4 hover:underline sm:justify-start sm:text-left"
             >
               Learn more →
             </Link>

@@ -43,7 +43,7 @@ export function PreAuthSupport() {
       </a>
 
       <details className="mt-2">
-        <summary className="cursor-pointer text-sm font-semibold text-muted hover:text-foreground">
+        <summary className="cursor-pointer py-0 pointer-coarse:py-2.5 text-sm font-semibold text-muted hover:text-foreground">
           More ways to get help
         </summary>
         <div className="mt-3 space-y-5">

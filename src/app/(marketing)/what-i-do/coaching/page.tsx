@@ -58,6 +58,7 @@ export default function CoachingPage() {
               alt="Anthony Hutton"
               width={1200}
               height={1486}
+              sizes="(min-width: 768px) 428px, 100vw"
               className="h-full w-full object-cover object-top"
             />
           </div>
@@ -72,6 +73,7 @@ export default function CoachingPage() {
               alt="Never Throw In The Towel community"
               width={1200}
               height={690}
+              sizes="(min-width: 768px) 428px, 100vw"
               className="h-full w-full object-cover"
             />
           </div>
@@ -109,14 +111,14 @@ export default function CoachingPage() {
         <p className="mt-1 text-sm text-brand-foreground/70">{COACHING.priceNote}</p>
         <a
           href={COACHING.applyHref}
-          className="mt-6 inline-flex min-h-[52px] items-center justify-center bg-brand-accent px-6 py-3 text-sm font-extrabold uppercase tracking-wide text-brand-accent-foreground transition-colors hover:bg-brand-accent-deep"
+          className="mt-6 inline-flex min-h-[52px] w-full items-center justify-center bg-brand-accent px-6 py-3 text-sm font-extrabold uppercase tracking-wide text-brand-accent-foreground transition-colors hover:bg-brand-accent-deep sm:w-auto"
         >
           {COACHING.applyCta} →
         </a>
       </section>
 
       <section className="bg-background px-6 py-16 text-center">
-        <Link href="/#testimonials" className="text-sm font-medium text-brand-accent underline">
+        <Link href="/#testimonials" className="inline-flex pointer-coarse:min-h-11 items-center text-sm font-medium text-brand-accent underline">
           Read what people are saying
         </Link>
       </section>

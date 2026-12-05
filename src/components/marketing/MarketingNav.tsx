@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 
@@ -35,6 +35,16 @@ export function MarketingNav({ showSignup, skinColor }: { showSignup: boolean; s
   // "Create account". The /pro sales page is linked from the footer and from
   // /pricing itself.
   const links = showSignup ? [...NAV_LINKS, { href: "/pricing", label: "Pricing" }] : NAV_LINKS;
+
+  // Escape closes the open mobile menu (keyboard / switch-control users).
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [open]);
 
   return (
     <header className="sticky top-0 z-40 border-b border-rule-hairline bg-background">
@@ -102,7 +112,15 @@ export function MarketingNav({ showSignup, skinColor }: { showSignup: boolean; s
       </div>
 
       {open && (
-        <nav id="marketing-mobile-nav" className="border-t border-rule-hairline px-6 py-4 text-sm lg:hidden">
+        <nav
+          id="marketing-mobile-nav"
+          // The header is sticky, so the open panel is part of a sticky box: if
+          // it were taller than the screen (a phone in landscape is ~375px
+          // tall; the panel is ~400px) its bottom links -- Create account --
+          // could never be scrolled into view. Cap it to the space under the
+          // header bar and let it scroll internally.
+          className="max-h-[calc(100dvh-5rem)] overflow-y-auto overscroll-contain border-t border-rule-hairline px-6 py-4 text-sm lg:hidden"
+        >
           {links.map((link) => (
             <Link
               key={link.href}

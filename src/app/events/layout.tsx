@@ -25,16 +25,13 @@ export default async function EventsLayout({ children }: { children: React.React
     const helplineNumber = resolveHelplineNumber();
     const { skinColor } = await getCompanySkin(profile.company_id);
     return (
-      <div className="flex min-h-full flex-1 flex-col">
+      // Same shell as (app)/layout.tsx: the whole member shell -- header, page
+      // body AND the mobile bottom tab bar -- sits in one ink scope, so the tab
+      // bar stays dark when a member taps the Events tab (it previously sat
+      // outside the scope and flipped to light paper on this one tab).
+      <div data-surface="ink" className="flex min-h-full flex-1 flex-col bg-background text-foreground">
         <AppHeader profile={profile} skinColor={skinColor} helplineNumber={helplineNumber} />
-        {/* Signed-in members see Events on the dark "ink" surface, matching the
-            Today board and the rest of the member app. The ink scope wraps the
-            page body only -- the AppHeader is already ink chrome and the
-            BottomNav stays light paper, same as every other member screen. The
-            logged-out marketing branch below is deliberately left light. */}
-        <div data-surface="ink" className="flex-1 bg-background text-foreground">
-          {children}
-        </div>
+        <div className="flex-1">{children}</div>
         <div className="sticky bottom-0 z-10 bg-background lg:hidden">
           <BottomNav />
         </div>

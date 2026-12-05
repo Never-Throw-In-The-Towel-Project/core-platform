@@ -36,7 +36,7 @@ export function WeeklyReviewForm({ initial = EMPTY }: { initial?: WeeklyReviewIn
       <div className="space-y-4 text-center">
         <h1 className="text-2xl font-extrabold tracking-tight">Weekly Review saved.</h1>
         <p className="text-muted">Reflect, learn, and reset for the week ahead.</p>
-        <Link href="/home" className="inline-block text-sm font-semibold text-brand-accent-deep underline">
+        <Link href="/home" className="inline-flex pointer-coarse:min-h-10 items-center text-sm font-semibold text-brand-accent-deep underline">
           Back to Today →
         </Link>
       </div>

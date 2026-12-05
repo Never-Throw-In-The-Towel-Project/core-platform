@@ -43,15 +43,22 @@ export default async function CompanyLayout({ children }: { children: React.Reac
   return (
     <div className="flex min-h-full flex-1 flex-col">
       <header className="border-b border-rule-hairline">
-        <div className="flex items-center justify-between px-6 py-4">
-          <div className="flex items-center gap-3">
+        {/* px-4 on phones lines the header up with WorkspaceNav and the pages
+            (px-6 from sm, as before). The name block can shrink (min-w-0) and
+            break a long one-word company name rather than pushing the row off
+            a 320px screen, and the link keeps a 44px tap height on touch. */}
+        <div className="flex items-center justify-between gap-3 px-4 py-4 sm:px-6">
+          <div className="flex min-w-0 items-center gap-3">
             <BrandMark tone="onLight" size={22} />
-            <div>
-              <p className="text-sm font-bold tracking-tight">{companyName} Workspace</p>
-              <p className="text-xs text-muted">HR admin · {profile.display_name}</p>
+            <div className="min-w-0">
+              <p className="text-sm font-bold tracking-tight [overflow-wrap:anywhere]">{companyName} Workspace</p>
+              <p className="text-xs text-muted [overflow-wrap:anywhere]">HR admin · {profile.display_name}</p>
             </div>
           </div>
-          <Link href="/home" className="text-sm text-muted underline hover:text-foreground">
+          <Link
+            href="/home"
+            className="inline-flex shrink-0 items-center text-sm text-muted underline hover:text-foreground pointer-coarse:min-h-11"
+          >
             My Today screen
           </Link>
         </div>

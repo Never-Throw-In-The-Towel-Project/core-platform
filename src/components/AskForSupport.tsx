@@ -2,6 +2,7 @@
 
 import { useActionState, useCallback, useEffect, useId, useRef, useState } from "react";
 import { submitSupportRequest, type SupportActionState } from "@/lib/actions/support";
+import { dialableFromLabel } from "@/lib/support/dial";
 import { SupportResourceList } from "@/components/support/SupportResourceList";
 import { URGENT_RESOURCES, ONGOING_RESOURCES } from "@/lib/support/resources";
 
@@ -157,7 +158,7 @@ export function AskForSupport({
                 ? "bg-brand-accent px-4 py-2 text-xs font-extrabold uppercase tracking-wide text-brand-accent-foreground hover:brightness-110"
                 : variant === "block"
                   ? "block w-full bg-brand-accent px-4 py-3 text-center text-xs font-extrabold uppercase tracking-wide text-brand-accent-foreground hover:brightness-110"
-                  : "fixed bottom-4 right-4 z-50 rounded-full bg-brand-accent px-5 py-3 text-sm font-semibold text-brand-accent-foreground shadow-lg"
+                  : "fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] right-[calc(1rem+env(safe-area-inset-right))] z-50 rounded-full bg-brand-accent px-5 py-3 text-sm font-semibold text-brand-accent-foreground shadow-lg"
           }
         >
           {label}
@@ -182,12 +183,11 @@ export function AskForSupport({
             role="dialog"
             aria-modal="true"
             aria-labelledby={headingId}
-            className="max-h-[90dvh] w-full max-w-md overflow-y-auto border-2 border-foreground bg-background text-foreground"
+            className="max-h-[90dvh] w-full max-w-md overflow-y-auto overscroll-contain border-2 border-foreground bg-background text-foreground"
           >
             {state.status !== "success" && (
               <p className="bg-brand-background px-6 py-3 text-sm text-brand-foreground">
-                If this is urgent right now, please call{" "}
-                <span className="font-semibold">{helplineNumber ?? "the helpline"}</span>.
+                If this is urgent right now, please call <HelplineNumber label={helplineNumber} />.
               </p>
             )}
             <div className="p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
@@ -203,12 +203,12 @@ export function AskForSupport({
                   </h2>
                   <p className="text-sm text-muted">
                     Someone will be in touch. If this is urgent right now, please call{" "}
-                    {helplineNumber ?? "the helpline"}.
+                    <HelplineNumber label={helplineNumber} />.
                   </p>
                   <button
                     type="button"
                     onClick={() => setIsOpen(false)}
-                    className="border border-rule-border px-4 py-2 text-sm font-medium"
+                    className="min-h-11 border border-rule-border px-4 py-2 text-sm font-medium"
                   >
                     Close
                   </button>
@@ -237,7 +237,7 @@ export function AskForSupport({
                     </button>
                   </div>
                   <div className="flex justify-end">
-                    <button type="button" onClick={() => setIsOpen(false)} className="px-4 py-2 text-sm">
+                    <button type="button" onClick={() => setIsOpen(false)} className="min-h-11 px-4 py-2 text-sm">
                       Close
                     </button>
                   </div>
@@ -283,7 +283,7 @@ export function AskForSupport({
 
                   <input type="hidden" name="stayAnonymous" value={String(stayAnonymous)} />
 
-                  <label className="flex items-center gap-2 py-1 text-sm">
+                  <label className="flex min-h-11 items-center gap-2 py-1 text-sm">
                     <input
                       type="checkbox"
                       checked={stayAnonymous}
@@ -312,7 +312,7 @@ export function AskForSupport({
                       { value: "talk_today", label: "I'd like to talk today" },
                       { value: "urgent", label: "This is urgent" },
                     ].map((opt) => (
-                      <label key={opt.value} className="flex items-center gap-2 py-1">
+                      <label key={opt.value} className="flex min-h-11 items-center gap-2 py-1">
                         <input type="radio" name="urgency" value={opt.value} required className="h-5 w-5 accent-brand-accent" />
                         {opt.label}
                       </label>
@@ -336,13 +336,13 @@ export function AskForSupport({
                   )}
 
                   <div className="flex justify-end gap-2">
-                    <button type="button" onClick={() => setView("ongoing")} className="px-4 py-2 text-sm">
+                    <button type="button" onClick={() => setView("ongoing")} className="min-h-11 px-4 py-2 text-sm">
                       Cancel
                     </button>
                     <button
                       type="submit"
                       disabled={isPending}
-                      className="bg-brand-accent px-4 py-2 text-sm font-extrabold uppercase tracking-wide text-brand-accent-foreground disabled:opacity-50"
+                      className="min-h-11 bg-brand-accent px-4 py-2 text-sm font-extrabold uppercase tracking-wide text-brand-accent-foreground disabled:opacity-50"
                     >
                       {isPending ? "Sending…" : "Send"}
                     </button>
@@ -362,9 +362,26 @@ function BackButton({ onClick }: { onClick: () => void }) {
     <button
       type="button"
       onClick={onClick}
-      className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-muted hover:text-foreground"
+      className="-my-3 inline-flex min-h-11 items-center text-[11px] font-extrabold uppercase tracking-[0.16em] text-muted hover:text-foreground"
     >
       ← Back
     </button>
+  );
+}
+
+/**
+ * The crisis line, as a one-tap call where a dialable number can be derived
+ * (on a phone the member shouldn't have to memorise and retype it while in
+ * distress -- the same treatment PreAuthSupport gives it pre-auth). Falls back
+ * to plain text, e.g. for the "the helpline" placeholder.
+ */
+function HelplineNumber({ label }: { label?: string }) {
+  const text = label ?? "the helpline";
+  const tel = dialableFromLabel(label);
+  if (!tel) return <span className="font-semibold">{text}</span>;
+  return (
+    <a href={`tel:${tel}`} className="font-semibold underline underline-offset-2">
+      {text}
+    </a>
   );
 }

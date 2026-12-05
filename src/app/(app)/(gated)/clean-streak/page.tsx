@@ -68,7 +68,7 @@ export default async function CleanStreakPage() {
           {/* Progress summary */}
           <section className="border-2 border-foreground p-6">
             <div className="flex flex-wrap items-start justify-between gap-4">
-              <div>
+              <div className="min-w-0 break-words">
                 <p className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-muted">Quitting</p>
                 <p className="mt-1 text-2xl font-extrabold leading-tight tracking-tight">{current.habit_label}</p>
                 <p className="mt-1 text-sm text-muted">Started {longDate(current.started_on)}</p>
@@ -168,7 +168,7 @@ export default async function CleanStreakPage() {
           <ul className="mt-3 divide-y divide-rule-hairline">
             {past.map((c) => (
               <li key={c.id} className="flex items-center justify-between gap-4 py-3">
-                <div>
+                <div className="min-w-0 break-words">
                   <p className="font-extrabold">{c.habit_label}</p>
                   <p className="text-sm text-muted">
                     {c.status === "completed" ? "Completed" : "Given up"} · goal {c.target_days} days · started{" "}

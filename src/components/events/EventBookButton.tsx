@@ -111,7 +111,7 @@ export function EventBookButton({
               hint="Needed to attend. We’ll use it only to contact you about events you book — details and anything to bring — sometimes on WhatsApp. It’s saved to your profile (change it any time in Settings). Not a UK number? Start with your country code."
             />
           )}
-          <button type="submit" disabled={bookPending} className={PRIMARY}>
+          <button type="submit" disabled={bookPending} className={`w-full sm:w-auto ${PRIMARY}`}>
             {bookPending ? "…" : isFull ? "Join the waitlist" : "Book your spot"}
           </button>
         </form>

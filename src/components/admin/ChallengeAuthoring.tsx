@@ -55,7 +55,7 @@ export function ChallengeAuthoring({
   return (
     <div className="space-y-8">
       {/* Publish state */}
-      <form action={publishAction} className="flex items-center gap-3 border border-rule-border p-4">
+      <form action={publishAction} className="flex flex-wrap items-center gap-3 border border-rule-border p-4">
         <input type="hidden" name="challengeId" value={challengeId} />
         <input type="hidden" name="publish" value={isPublished ? "false" : "true"} />
         <span
@@ -69,7 +69,7 @@ export function ChallengeAuthoring({
         <button
           type="submit"
           disabled={publishPending}
-          className="text-sm font-extrabold uppercase tracking-wide underline underline-offset-2 hover:text-brand-accent-deep disabled:opacity-50"
+          className="-my-2 py-2 text-sm font-extrabold uppercase tracking-wide underline underline-offset-2 hover:text-brand-accent-deep disabled:opacity-50"
         >
           {publishPending ? "Saving…" : isPublished ? "Unpublish" : "Publish"}
         </button>
@@ -118,7 +118,7 @@ export function ChallengeAuthoring({
           </label>
           <textarea id="day-prompt" name="prompt" rows={2} maxLength={1000} className={`${FIELD} resize-y`} />
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <button
             type="submit"
             disabled={addPending}
@@ -176,7 +176,7 @@ function DeleteDayButton({ challengeId, dayId, dayIndex }: { challengeId: string
         type="submit"
         disabled={pending}
         aria-label={`Remove day ${dayIndex}`}
-        className="text-xs font-semibold uppercase tracking-wide text-muted underline underline-offset-2 hover:text-brand-accent-deep disabled:opacity-50"
+        className="-my-2 py-2 text-xs font-semibold uppercase tracking-wide text-muted underline underline-offset-2 hover:text-brand-accent-deep disabled:opacity-50"
       >
         {pending ? "…" : "Remove"}
       </button>

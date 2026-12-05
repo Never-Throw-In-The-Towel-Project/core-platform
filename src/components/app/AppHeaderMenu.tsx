@@ -42,22 +42,25 @@ export function AppHeaderMenu({
 
   useEffect(() => {
     if (!open) return;
-    function onPointerDown(e: MouseEvent) {
+    // pointerdown, not mousedown: iOS Safari doesn't dispatch mouse events for
+    // a tap on non-interactive content, so with mousedown a tap outside the
+    // open menu on an iPhone never closed it.
+    function onPointerDown(e: PointerEvent) {
       if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
     }
     function onKey(e: KeyboardEvent) {
       if (e.key === "Escape") setOpen(false);
     }
-    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("pointerdown", onPointerDown);
     document.addEventListener("keydown", onKey);
     return () => {
-      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("pointerdown", onPointerDown);
       document.removeEventListener("keydown", onKey);
     };
   }, [open]);
 
   const itemClass =
-    "block w-full px-4 py-2.5 text-left text-xs font-semibold text-brand-foreground/80 hover:bg-white/5 hover:text-brand-foreground";
+    "flex w-full items-center px-4 py-2.5 text-left text-xs pointer-coarse:min-h-11 font-semibold text-brand-foreground/80 hover:bg-white/5 hover:text-brand-foreground";
 
   return (
     <div ref={ref} className="relative">
@@ -85,7 +88,7 @@ export function AppHeaderMenu({
       {open && (
         <div
           role="menu"
-          className="absolute right-0 top-full z-40 mt-2 w-44 border border-ink-hairline bg-brand-background py-1 shadow-lg"
+          className="absolute right-0 top-full z-40 mt-2 w-44 max-w-[calc(100vw-2rem)] border border-ink-hairline bg-brand-background py-1 shadow-lg"
         >
           {showCheckIn && (
             <button

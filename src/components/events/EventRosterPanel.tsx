@@ -134,7 +134,7 @@ export function EventRosterPanel({
           type="button"
           onClick={exportCsv}
           disabled={total === 0 || exporting}
-          className="border border-rule-border px-4 py-2 text-xs font-extrabold uppercase tracking-wide transition-colors hover:bg-foreground/[0.04] disabled:opacity-40"
+          className="border border-rule-border px-4 py-2 pointer-coarse:py-3 text-xs font-extrabold uppercase tracking-wide transition-colors hover:bg-foreground/[0.04] disabled:opacity-40"
         >
           {exporting ? "Exporting…" : "Export CSV"}
         </button>

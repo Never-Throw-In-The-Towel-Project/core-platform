@@ -106,7 +106,9 @@ function LogoTile({ partner, duplicate = false }: { partner: (typeof PARTNER_LOG
 export function PartnerLogoStrip() {
   return (
     <div>
-      <div className="overflow-hidden" aria-label="Organisations Anthony has worked with">
+      {/* Hidden under reduced motion: the static grid below replaces it (otherwise
+          both render and the logos show twice). */}
+      <div className="overflow-hidden motion-reduce:hidden" aria-label="Organisations Anthony has worked with">
         <div className="animate-marquee flex w-max items-center gap-4">
           {PARTNER_LOGOS.map((partner) => (
             <LogoTile key={partner.src} partner={partner} />

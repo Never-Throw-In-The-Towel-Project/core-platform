@@ -30,7 +30,7 @@ export default async function ChallengePage() {
     // the scope + ground paint; the <main> stays the centered column).
     <div data-surface="ink" className="min-h-full bg-background text-foreground">
     <main className="mx-auto max-w-xl px-6 py-10">
-      <Link href="/home" className="mb-6 inline-block text-sm opacity-70 hover:opacity-100">
+      <Link href="/home" className="-mt-3 mb-3 inline-block py-3 text-sm opacity-70 hover:opacity-100">
         ← Today
       </Link>
       {view ? (
@@ -44,7 +44,7 @@ export default async function ChallengePage() {
           </p>
           <Link
             href="/journey"
-            className="mt-4 inline-block text-sm font-semibold text-brand-accent-deep underline"
+            className="mt-1 -mb-3 inline-block py-3 text-sm font-semibold text-brand-accent-deep underline"
           >
             Back to My Journey →
           </Link>

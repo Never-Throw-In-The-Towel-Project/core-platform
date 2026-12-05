@@ -535,7 +535,7 @@ function EventPreviewCard({
     // always-open, so it reads exactly as the fixed panel it was before.
     <aside className="order-first lg:order-none lg:sticky lg:top-6 lg:self-start">
       <details open className="group">
-        <summary className="flex cursor-pointer list-none items-center justify-between gap-2 py-1 lg:cursor-default lg:py-0 lg:pointer-events-none [&::-webkit-details-marker]:hidden">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-2 py-2 lg:cursor-default lg:py-0 lg:pointer-events-none [&::-webkit-details-marker]:hidden">
           <span className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-muted">Live preview</span>
           <svg
             aria-hidden="true"

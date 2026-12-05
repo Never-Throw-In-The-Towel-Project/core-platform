@@ -61,7 +61,7 @@ export function PushNotificationToggle({ initiallySubscribed }: { initiallySubsc
           type="button"
           disabled={isPending}
           onClick={subscribed ? handleDisable : handleEnable}
-          className="shrink-0 border border-rule-border px-3 py-1.5 text-xs font-semibold disabled:opacity-50"
+          className="pointer-coarse:min-h-11 shrink-0 border border-rule-border px-3 py-1.5 text-xs font-semibold disabled:opacity-50"
         >
           {isPending ? "…" : subscribed ? "Enabled ✓" : "Enable"}
         </button>

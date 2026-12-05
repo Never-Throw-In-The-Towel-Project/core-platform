@@ -51,7 +51,7 @@ export function ShareWinComposer({ canShare, authorName }: { canShare: boolean; 
         <p className="mt-2 text-sm text-muted">Nice one. Your win is up for the community to cheer on.</p>
         <Link
           href="/community/wins"
-          className="mt-4 inline-block text-xs font-extrabold uppercase tracking-wide text-brand-accent-deep"
+          className="mt-1 -mb-3 inline-block py-3 text-xs font-extrabold uppercase tracking-wide text-brand-accent-deep"
         >
           See it on the board →
         </Link>
@@ -83,7 +83,7 @@ export function ShareWinComposer({ canShare, authorName }: { canShare: boolean; 
       <input type="hidden" name="scope" value="global" />
       <input type="hidden" name="board" value="wins" />
 
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-xl font-extrabold tracking-tight">Share your win</h2>
         <span className="bg-foreground/[0.06] px-2 py-1 text-[10px] font-extrabold uppercase tracking-[0.14em] text-muted">
           Public · Wins Board
@@ -109,7 +109,7 @@ export function ShareWinComposer({ canShare, authorName }: { canShare: boolean; 
       </p>
 
       <div className="mt-3 flex flex-wrap items-center gap-3">
-        <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-semibold text-muted transition-colors hover:text-foreground">
+        <label className="-my-3 inline-flex cursor-pointer items-center gap-1.5 py-3 text-xs font-semibold text-muted transition-colors hover:text-foreground">
           <svg width="16" height="16" viewBox="0 0 20 20" fill="none" aria-hidden="true">
             <rect x="2.5" y="3.5" width="15" height="13" stroke="currentColor" strokeWidth="1.5" />
             <circle cx="7" cy="8" r="1.5" fill="currentColor" />
@@ -128,7 +128,7 @@ export function ShareWinComposer({ canShare, authorName }: { canShare: boolean; 
         {authorName && <span className="text-xs text-muted">Posting as {authorName}</span>}
       </div>
 
-      <div className="mt-4 flex items-center gap-3">
+      <div className="mt-4 flex flex-wrap items-center gap-3">
         <button
           type="submit"
           disabled={pending}
@@ -139,7 +139,7 @@ export function ShareWinComposer({ canShare, authorName }: { canShare: boolean; 
         <button
           type="button"
           onClick={() => setOpen(false)}
-          className="text-xs font-extrabold uppercase tracking-wide text-muted underline"
+          className="-my-3 py-3 text-xs font-extrabold uppercase tracking-wide text-muted underline"
         >
           Not now
         </button>

@@ -66,7 +66,7 @@ export default async function ContentStudioPage() {
   const hasGaps = coverage.emptyDays.length > 0 || coverage.emptyThemes.length > 0;
 
   return (
-    <main className="mx-auto max-w-6xl px-6 py-10">
+    <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
       <AdminPageHeader
         title="Content Studio"
         description="Add content, tag it by day and theme, target it to channels, and publish."
@@ -75,13 +75,13 @@ export default async function ContentStudioPage() {
       <div className="mt-8 grid gap-6 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
         {/* New piece */}
         <div>
-          <div className="flex items-center justify-between gap-3 border border-b-0 border-rule-border border-t-2 border-t-foreground px-5 py-3">
+          <div className="flex items-center justify-between gap-3 border border-b-0 border-rule-border border-t-2 border-t-foreground px-4 py-3 sm:px-5">
             <h2 className="text-[11px] font-extrabold uppercase tracking-[0.16em]">New piece</h2>
             <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-muted">
               Saved as a draft unless published
             </span>
           </div>
-          <div className="border border-t-0 border-rule-border p-5">
+          <div className="border border-t-0 border-rule-border p-4 sm:p-5">
             <ContentStudioForm companies={companies} bare />
           </div>
         </div>
@@ -144,8 +144,9 @@ export default async function ContentStudioPage() {
         ) : (
           <ul className="mt-1 divide-y divide-rule-hairline">
             {items.map((item) => (
-              <li key={item.id} className="flex items-center gap-3 py-3">
-                <span className="min-w-0 flex-1">
+              <li key={item.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3 sm:flex-nowrap">
+                {/* Below sm the title takes its own line so the badge + actions (~290px) can't push the row past the viewport. */}
+                <span className="min-w-0 flex-1 basis-full sm:basis-0">
                   <span className="block truncate font-extrabold leading-tight tracking-tight">{item.title}</span>
                   <span className="mt-0.5 block text-[11px] font-semibold uppercase tracking-wide text-muted">
                     {TYPE_LABEL[item.type]}

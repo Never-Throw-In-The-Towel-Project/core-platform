@@ -39,6 +39,7 @@ export default function WhatIDoPage() {
                 alt={offering.title}
                 width={800}
                 height={450}
+                sizes="(min-width: 768px) 348px, (min-width: 640px) 50vw, 100vw"
                 className={`h-full w-full object-cover ${offering.imagePosition ?? ""}`}
               />
             </div>

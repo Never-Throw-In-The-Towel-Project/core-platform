@@ -57,7 +57,7 @@ export default async function CommunityModerationPage() {
 
   if (!reports || reports.length === 0) {
     return (
-      <main className="mx-auto max-w-3xl px-6 py-10">
+      <main className="mx-auto max-w-3xl px-4 py-10 sm:px-6">
         <AdminPageHeader title="Moderation Queue" description="Review and act on reported community posts." />
         <p className="mt-6 text-sm text-muted">No open reports. All clear.</p>
       </main>
@@ -67,7 +67,7 @@ export default async function CommunityModerationPage() {
   const postById = new Map((posts ?? []).map((p) => [p.id, p]));
 
   return (
-    <main className="mx-auto max-w-3xl px-6 py-10">
+    <main className="mx-auto max-w-3xl px-4 py-10 sm:px-6">
       <AdminPageHeader
         title="Moderation Queue"
         description={`${reports.length} open report${reports.length === 1 ? "" : "s"} to review.`}

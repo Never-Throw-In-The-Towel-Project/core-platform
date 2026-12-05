@@ -72,9 +72,9 @@ function StatusBadge({ label, tone }: { label: string; tone: Tone }) {
 
 function Field({ label, value }: { label: string; value: string }) {
   return (
-    <div>
+    <div className="min-w-0">
       <dt className={LABEL}>{label}</dt>
-      <dd className="mt-1 font-semibold">{value}</dd>
+      <dd className="mt-1 font-semibold [overflow-wrap:anywhere]">{value}</dd>
     </div>
   );
 }
@@ -93,8 +93,8 @@ export async function CompanyBillingPanel({ companyId, notice }: { companyId: st
   const intervalSuffix = lic?.interval === "year" ? "yr" : "mo";
 
   return (
-    <section className="mt-10 border border-rule-border p-6">
-      <div className="flex items-center justify-between gap-4">
+    <section className="mt-10 border border-rule-border p-4 sm:p-6">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <h2 className="text-sm font-extrabold">Licence &amp; billing</h2>
         <StatusBadge label={badge.label} tone={badge.tone} />
       </div>
@@ -134,7 +134,7 @@ export async function CompanyBillingPanel({ companyId, notice }: { companyId: st
       {live && (
         <form action={revokeCompanyAccess} className="mt-6 border-t border-rule-hairline pt-4">
           <input type="hidden" name="companyId" value={companyId} />
-          <button type="submit" className="text-xs font-semibold text-brand-accent-deep hover:underline">
+          <button type="submit" className="-my-2 py-2 text-xs font-semibold text-brand-accent-deep hover:underline">
             Cancel this company&apos;s licence
           </button>
           <p className="mt-1 text-xs text-muted">

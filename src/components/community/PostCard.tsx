@@ -54,7 +54,7 @@ export function PostCard({
   if (commentCount > 0) summaryParts.push(`${commentCount} comment${commentCount === 1 ? "" : "s"}`);
 
   const barButton =
-    "flex flex-1 items-center justify-center gap-1.5 py-2.5 text-sm font-semibold transition-colors hover:bg-foreground/[0.03]";
+    "flex pointer-coarse:min-h-11 flex-1 items-center justify-center gap-1.5 py-2.5 text-sm font-semibold transition-colors hover:bg-foreground/[0.03]";
 
   return (
     <article className="border border-rule-border bg-background">
@@ -63,9 +63,9 @@ export function PostCard({
         <Avatar name={post.authorDisplayName} className="h-10 w-10 text-sm" />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-            <p className="font-bold leading-tight">{post.authorDisplayName}</p>
+            <p className="font-bold leading-tight [overflow-wrap:anywhere]">{post.authorDisplayName}</p>
             {post.authorCompanyName && (
-              <span className="border border-rule-border px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted">
+              <span className="max-w-full border border-rule-border px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted [overflow-wrap:anywhere]">
                 {post.authorCompanyName}
               </span>
             )}
@@ -75,7 +75,7 @@ export function PostCard({
         <button
           type="button"
           onClick={() => setShowReport((v) => !v)}
-          className="-m-2 shrink-0 p-2.5 text-[11px] font-semibold uppercase tracking-wide text-muted transition-colors hover:text-foreground"
+          className="-m-2 pointer-coarse:min-h-10 shrink-0 p-2.5 text-[11px] font-semibold uppercase tracking-wide text-muted transition-colors hover:text-foreground"
         >
           Report
         </button>
@@ -89,7 +89,7 @@ export function PostCard({
       {/* Image -- full-bleed within the card, like a social post */}
       {post.image_url && (
         // eslint-disable-next-line @next/next/no-img-element -- user-pasted URL, not a local/optimizable asset
-        <img src={post.image_url} alt="" className="max-h-[34rem] w-full border-y border-rule-hairline object-cover" />
+        <img src={post.image_url} alt="" className="max-h-[min(34rem,75dvh)] w-full border-y border-rule-hairline object-cover lg:max-h-[34rem]" />
       )}
 
       {/* Reaction summary */}
@@ -146,7 +146,7 @@ export function PostCard({
               <button
                 type="submit"
                 disabled={reportPending}
-                className="bg-brand-accent px-3 py-1.5 text-xs font-bold uppercase tracking-wide text-brand-accent-foreground disabled:opacity-50"
+                className="pointer-coarse:min-h-10 bg-brand-accent px-3 py-1.5 text-xs font-bold uppercase tracking-wide text-brand-accent-foreground disabled:opacity-50"
               >
                 {reportPending ? "Reporting…" : "Submit report"}
               </button>
@@ -163,9 +163,9 @@ export function PostCard({
               <div className="flex gap-2">
                 <Avatar name={thread.authorDisplayName} className="h-7 w-7 text-[11px]" />
                 <div className="min-w-0 flex-1">
-                  <div className="inline-block max-w-full bg-foreground/[0.04] px-3 py-1.5 text-xs">
+                  <div className="inline-block max-w-full bg-foreground/[0.04] px-3 py-1.5 text-xs [overflow-wrap:anywhere]">
                     <span className="font-semibold">{thread.authorDisplayName}</span>{" "}
-                    <span className="whitespace-pre-wrap [overflow-wrap:anywhere]">{thread.body}</span>
+                    <span className="whitespace-pre-wrap">{thread.body}</span>
                   </div>
                 </div>
               </div>
@@ -175,9 +175,9 @@ export function PostCard({
                   {thread.replies.map((reply) => (
                     <div key={reply.id} className="flex gap-2">
                       <Avatar name={reply.authorDisplayName} className="h-6 w-6 text-[10px]" />
-                      <div className="inline-block max-w-full bg-foreground/[0.04] px-3 py-1.5 text-xs">
+                      <div className="inline-block min-w-0 max-w-full bg-foreground/[0.04] px-3 py-1.5 text-xs [overflow-wrap:anywhere]">
                         <span className="font-semibold">{reply.authorDisplayName}</span>{" "}
-                        <span className="whitespace-pre-wrap [overflow-wrap:anywhere]">{reply.body}</span>
+                        <span className="whitespace-pre-wrap">{reply.body}</span>
                       </div>
                     </div>
                   ))}
@@ -195,7 +195,7 @@ export function PostCard({
                     onChange={(e) => setReplyBody(e.target.value)}
                     placeholder={`Reply to ${thread.authorDisplayName}…`}
                     aria-label={`Reply to ${thread.authorDisplayName}`}
-                    className="flex-1 rounded-full border border-rule-border bg-transparent px-3 py-2.5 text-sm"
+                    className="min-w-0 flex-1 rounded-full border border-rule-border bg-transparent px-3 py-2.5 text-sm"
                   />
                   <button
                     type="submit"
@@ -212,7 +212,7 @@ export function PostCard({
                     setReplyingTo(thread.id);
                     setReplyBody("");
                   }}
-                  className="ml-9 inline-flex min-h-[36px] items-center text-[11px] font-semibold uppercase tracking-wide text-muted transition-colors hover:text-foreground"
+                  className="ml-9 inline-flex min-h-[36px] pointer-coarse:min-h-10 items-center text-[11px] font-semibold uppercase tracking-wide text-muted transition-colors hover:text-foreground"
                 >
                   Reply
                 </button>
@@ -229,7 +229,7 @@ export function PostCard({
               onChange={(e) => setCommentBody(e.target.value)}
               placeholder="Write a comment…"
               aria-label="Write a comment"
-              className="flex-1 rounded-full border border-rule-border bg-transparent px-3 py-2.5 text-sm"
+              className="min-w-0 flex-1 rounded-full border border-rule-border bg-transparent px-3 py-2.5 text-sm"
             />
             <button
               type="submit"

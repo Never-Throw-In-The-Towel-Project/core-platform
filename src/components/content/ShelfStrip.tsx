@@ -49,7 +49,11 @@ export function ShelfStrip({ label, children }: { label: string; children: React
     <div className="relative min-w-0">
       <div
         ref={ref}
-        className="flex snap-x snap-proximity gap-4 overflow-x-auto pb-2 [&>*]:snap-start"
+        // Below lg the strip is full-width under the anchor card, so it bleeds
+        // through the Library's px-6 gutter to the screen edges (padding +
+        // scroll-padding keep the first card aligned with the page). At lg it
+        // sits in the shelf's second grid column and stays inside it.
+        className="-mx-6 flex snap-x snap-proximity scroll-px-6 gap-4 overflow-x-auto overscroll-x-contain px-6 pb-2 lg:mx-0 lg:scroll-px-0 lg:px-0 [&>*]:snap-start"
       >
         {children}
       </div>

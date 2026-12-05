@@ -150,7 +150,7 @@ export function ContentStudioForm({
   }
 
   return (
-    <form ref={formRef} action={formAction} className={bare ? "space-y-5" : "space-y-5 border border-rule-border p-5"}>
+    <form ref={formRef} action={formAction} className={bare ? "space-y-5" : "space-y-5 border border-rule-border p-4 sm:p-5"}>
       {isEdit && <input type="hidden" name="id" value={item.id} />}
       {!isEdit && folderId && <input type="hidden" name="folderId" value={folderId} />}
       <div className="grid gap-4 sm:grid-cols-2">
@@ -277,6 +277,10 @@ export function ContentStudioForm({
               placeholder="https://…"
               defaultValue={item?.external_url ?? ""}
               className={FIELD}
+              inputMode="url"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
             />
           </div>
         </div>
@@ -289,7 +293,7 @@ export function ContentStudioForm({
           type="button"
           onClick={handleSuggest}
           disabled={suggestPending || title.trim().length === 0}
-          className="border border-rule-border px-3 py-1.5 text-[11px] font-extrabold uppercase tracking-[0.14em] text-brand-accent-deep transition-colors hover:bg-foreground/[0.03] disabled:opacity-40"
+          className="border border-rule-border px-3 py-1.5 text-[11px] font-extrabold uppercase tracking-[0.14em] text-brand-accent-deep transition-colors hover:bg-foreground/[0.03] disabled:opacity-40 pointer-coarse:min-h-10"
         >
           {suggestPending ? "Suggesting…" : "Suggest theme, day & tags"}
         </button>
@@ -384,7 +388,7 @@ export function ContentStudioForm({
             <span className="text-xs text-muted">No partner channels yet.</span>
           ) : (
             companies.map((c) => (
-              <label key={c.id} className="flex items-center gap-2 text-sm">
+              <label key={c.id} className="flex items-center gap-2 text-sm pointer-coarse:min-h-10">
                 <input
                   type="checkbox"
                   name="channels"
@@ -417,7 +421,7 @@ export function ContentStudioForm({
         </div>
       )}
 
-      <label className="flex items-center gap-2 text-sm font-semibold">
+      <label className="flex items-center gap-2 text-sm font-semibold pointer-coarse:min-h-10">
         <input
           type="checkbox"
           name="publish"
@@ -430,7 +434,7 @@ export function ContentStudioForm({
         Publish now (uncheck to save as a draft)
       </label>
 
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3 sm:flex-nowrap">
         <button
           type="submit"
           disabled={isPending}

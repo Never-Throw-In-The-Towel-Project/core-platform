@@ -595,7 +595,7 @@ function NoticePreview({
   return (
     <aside className="order-first lg:order-none lg:sticky lg:top-6 lg:self-start">
       <details open className="group">
-        <summary className="flex cursor-pointer list-none items-center justify-between gap-2 py-1 lg:cursor-default lg:py-0 lg:pointer-events-none [&::-webkit-details-marker]:hidden">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-2 py-1 pointer-coarse:min-h-11 lg:cursor-default lg:py-0 lg:pointer-events-none lg:pointer-coarse:min-h-0 [&::-webkit-details-marker]:hidden">
           <span className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-muted">Live preview</span>
           <svg
             aria-hidden="true"

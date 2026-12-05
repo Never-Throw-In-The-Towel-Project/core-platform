@@ -38,7 +38,7 @@ export function RoutineRow({ routine }: { routine: UserRoutine }) {
     <li className="py-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className={"font-extrabold leading-tight" + (routine.active ? "" : " text-muted line-through")}>
+          <p className={"font-extrabold leading-tight [overflow-wrap:anywhere]" + (routine.active ? "" : " text-muted line-through")}>
             {routine.label}
           </p>
           <p className="mt-1 text-sm text-muted">
@@ -52,7 +52,7 @@ export function RoutineRow({ routine }: { routine: UserRoutine }) {
           <button
             type="button"
             onClick={() => setEditing((v) => !v)}
-            className="border border-rule-border px-3 py-1.5 text-foreground transition-colors hover:border-foreground"
+            className="pointer-coarse:min-h-10 border border-rule-border px-3 py-1.5 text-foreground transition-colors hover:border-foreground"
           >
             {editing ? "Close" : "Edit"}
           </button>
@@ -62,7 +62,7 @@ export function RoutineRow({ routine }: { routine: UserRoutine }) {
             <input type="hidden" name="active" value={routine.active ? "false" : "true"} />
             <button
               type="submit"
-              className="border border-rule-border px-3 py-1.5 text-foreground transition-colors hover:border-foreground"
+              className="pointer-coarse:min-h-10 border border-rule-border px-3 py-1.5 text-foreground transition-colors hover:border-foreground"
             >
               {routine.active ? "Retire" : "Restore"}
             </button>
@@ -80,7 +80,7 @@ export function RoutineRow({ routine }: { routine: UserRoutine }) {
             <button
               type="submit"
               disabled={deletePending}
-              className="border border-rule-border px-3 py-1.5 text-brand-accent-deep transition-colors hover:border-brand-accent-deep disabled:opacity-50"
+              className="pointer-coarse:min-h-10 border border-rule-border px-3 py-1.5 text-brand-accent-deep transition-colors hover:border-brand-accent-deep disabled:opacity-50"
             >
               Delete
             </button>

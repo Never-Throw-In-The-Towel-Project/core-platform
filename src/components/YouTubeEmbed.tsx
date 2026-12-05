@@ -22,7 +22,7 @@ export function YouTubeEmbed({ youtubeId, title }: { youtubeId: string; title: s
     return (
       <div className="aspect-video w-full overflow-hidden">
         <iframe
-          src={`https://www.youtube.com/embed/${youtubeId}?autoplay=1`}
+          src={`https://www.youtube.com/embed/${youtubeId}?autoplay=1&playsinline=1`}
           title={title}
           allow="autoplay; encrypted-media; picture-in-picture"
           allowFullScreen

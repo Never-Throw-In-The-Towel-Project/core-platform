@@ -64,7 +64,7 @@ export function SetNewPasswordForm({
       <button
         type="submit"
         disabled={isPending}
-        className="bg-brand-accent px-4 py-2 text-sm font-extrabold uppercase tracking-wide text-brand-accent-foreground disabled:opacity-50"
+        className="pointer-coarse:min-h-11 bg-brand-accent px-4 py-2 text-sm font-extrabold uppercase tracking-wide text-brand-accent-foreground disabled:opacity-50"
       >
         {isPending ? "Saving…" : submitLabel}
       </button>

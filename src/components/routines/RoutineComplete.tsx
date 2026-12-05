@@ -39,7 +39,7 @@ export function RoutineComplete({ title }: { title: string }) {
       <p className="text-sm text-muted">Taking you back to Today…</p>
       <Link
         href="/home"
-        className="text-xs font-extrabold uppercase tracking-wide text-brand-accent-deep underline"
+        className="inline-flex pointer-coarse:min-h-10 items-center text-xs font-extrabold uppercase tracking-wide text-brand-accent-deep underline"
       >
         Back to Today now →
       </Link>

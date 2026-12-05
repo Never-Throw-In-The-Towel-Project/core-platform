@@ -94,7 +94,7 @@ export function CalendarMonthSuggest({
           type="button"
           onClick={propose}
           disabled={proposePending || itemIds.length === 0}
-          className="border border-brand-accent px-3 py-1.5 text-[11px] font-extrabold uppercase tracking-[0.14em] text-brand-accent-deep transition-colors hover:bg-brand-accent hover:text-brand-accent-foreground disabled:opacity-40"
+          className="border border-brand-accent px-3 py-1.5 text-[11px] font-extrabold uppercase tracking-[0.14em] text-brand-accent-deep transition-colors hover:bg-brand-accent hover:text-brand-accent-foreground disabled:opacity-40 pointer-coarse:min-h-10"
         >
           {proposePending ? "Planning…" : "✦ Suggest a schedule with AI"}
         </button>
@@ -133,7 +133,7 @@ export function CalendarMonthSuggest({
             type="button"
             onClick={apply}
             disabled={applyPending || selectedCount === 0}
-            className="bg-brand-accent px-4 py-1.5 text-[11px] font-extrabold uppercase tracking-[0.14em] text-brand-accent-foreground disabled:opacity-50"
+            className="bg-brand-accent px-4 py-1.5 text-[11px] font-extrabold uppercase tracking-[0.14em] text-brand-accent-foreground disabled:opacity-50 pointer-coarse:min-h-10"
           >
             {applyPending ? "Applying…" : `Apply ${selectedCount} selected`}
           </button>
@@ -144,7 +144,7 @@ export function CalendarMonthSuggest({
               setError(null);
             }}
             disabled={applyPending}
-            className="px-2 py-1.5 text-[11px] font-extrabold uppercase tracking-[0.14em] text-muted hover:text-foreground disabled:opacity-50"
+            className="px-2 py-1.5 text-[11px] font-extrabold uppercase tracking-[0.14em] text-muted hover:text-foreground disabled:opacity-50 pointer-coarse:min-h-10"
           >
             Discard
           </button>
@@ -162,22 +162,27 @@ export function CalendarMonthSuggest({
           const included = !excluded.has(p.itemId);
           return (
             <li key={p.itemId} className="flex flex-wrap items-center gap-3 px-4 py-2.5">
-              <input
-                type="checkbox"
-                checked={included}
-                onChange={() => toggle(p.itemId)}
-                aria-label={`Include ${p.title}`}
-                className="h-4 w-4 shrink-0"
-              />
-              <span className={`min-w-0 flex-1 truncate text-sm font-semibold ${included ? "" : "opacity-40"}`}>
-                {p.title}
-              </span>
+              {/* Label = checkbox + title, so the whole title is the tap target. Its
+                  8rem floor wraps the date picker under it on phones instead of
+                  squeezing the title to a sliver. */}
+              <label className="flex min-w-[8rem] flex-1 cursor-pointer items-center gap-3 pointer-coarse:min-h-10">
+                <input
+                  type="checkbox"
+                  checked={included}
+                  onChange={() => toggle(p.itemId)}
+                  aria-label={`Include ${p.title}`}
+                  className="h-4 w-4 shrink-0"
+                />
+                <span className={`min-w-0 flex-1 truncate text-sm font-semibold ${included ? "" : "opacity-40"}`}>
+                  {p.title}
+                </span>
+              </label>
               <input
                 type="date"
                 value={dateByItem[p.itemId] ?? p.date}
                 onChange={(e) => setDate(p.itemId, e.target.value)}
                 aria-label={`Publish date for ${p.title}`}
-                className="border border-rule-border bg-transparent px-1.5 py-0.5 text-[11px] text-foreground"
+                className="border border-rule-border bg-transparent px-1.5 py-0.5 text-[11px] text-foreground pointer-coarse:min-h-10"
               />
             </li>
           );

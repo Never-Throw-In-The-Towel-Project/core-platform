@@ -52,7 +52,7 @@ export default async function AdminHomePage() {
   }
 
   return (
-    <main className="mx-auto max-w-6xl px-6 py-10">
+    <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
       <AdminPageHeader
         title="Overview"
         description="A live read on the platform — members, content, community and events at a glance, with quick links into every surface. Aggregate and operational data only; members' private check-ins and reviews are never shown here."

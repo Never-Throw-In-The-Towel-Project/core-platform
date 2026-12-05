@@ -57,7 +57,7 @@ export default async function ContentItemPage({ params }: { params: Promise<{ id
     <main className="mx-auto max-w-3xl px-6 py-10">
       <Link
         href="/content"
-        className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-muted transition-colors hover:text-foreground"
+        className="-my-3 inline-block py-3 text-[11px] font-extrabold uppercase tracking-[0.16em] text-muted transition-colors hover:text-foreground"
       >
         ← Training
       </Link>
@@ -98,12 +98,12 @@ export default async function ContentItemPage({ params }: { params: Promise<{ id
         <p className="mt-6 text-sm text-muted">This content isn’t available to view right now.</p>
       )}
 
-      <h1 className="mt-6 text-2xl font-extrabold leading-tight tracking-tight sm:text-3xl">{item.title}</h1>
+      <h1 className="mt-6 text-2xl font-extrabold leading-tight tracking-tight break-words sm:text-3xl">{item.title}</h1>
       {/* For a text item the summary IS the piece (a quote / daily prompt), so it
           reads as prose; for media it's a short caption under the player. */}
       {item.summary &&
         (item.type === "text" ? (
-          <div className="mt-4 whitespace-pre-line text-lg leading-relaxed text-foreground">{item.summary}</div>
+          <div className="mt-4 whitespace-pre-line text-lg leading-relaxed break-words text-foreground">{item.summary}</div>
         ) : (
           <p className="mt-3 text-muted">{item.summary}</p>
         ))}

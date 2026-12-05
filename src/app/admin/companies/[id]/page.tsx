@@ -48,15 +48,15 @@ export default async function EditCompanyPage({
   if (!company) notFound();
 
   return (
-    <main className="mx-auto max-w-2xl px-6 py-12">
+    <main className="mx-auto max-w-2xl px-4 py-12 sm:px-6">
       <Link
         href="/admin/companies"
-        className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-brand-accent-deep hover:underline"
+        className="-my-2 inline-block py-2 text-[11px] font-extrabold uppercase tracking-[0.16em] text-brand-accent-deep hover:underline"
       >
         ← All companies
       </Link>
-      <h1 className="mt-4 text-2xl font-extrabold tracking-tight">{company.name}</h1>
-      <p className="mt-1 text-sm text-muted">
+      <h1 className="mt-4 text-2xl font-extrabold tracking-tight [overflow-wrap:anywhere]">{company.name}</h1>
+      <p className="mt-1 text-sm text-muted [overflow-wrap:anywhere]">
         Portal: {company.slug}.{ROOT_DOMAIN}
       </p>
 

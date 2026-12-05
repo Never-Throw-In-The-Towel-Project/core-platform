@@ -9,7 +9,7 @@ export default async function WorkspaceReportsPage() {
   await requireHrAdmin();
 
   return (
-    <main className="mx-auto max-w-2xl px-6 py-8">
+    <main className="mx-auto max-w-2xl px-4 py-8 sm:px-6">
       <h1 className="text-2xl font-extrabold tracking-tight">Reports</h1>
 
       <div className="mt-6 border-2 border-foreground p-4 text-sm">
@@ -20,7 +20,7 @@ export default async function WorkspaceReportsPage() {
         </p>
         <a
           href="/api/reports/impact"
-          className="mt-3 inline-block bg-brand-accent px-4 py-2 text-sm font-extrabold uppercase tracking-wide text-brand-accent-foreground"
+          className="mt-3 inline-block bg-brand-accent px-4 py-2 pointer-coarse:py-3 text-sm font-extrabold uppercase tracking-wide text-brand-accent-foreground"
         >
           Download impact report
         </a>

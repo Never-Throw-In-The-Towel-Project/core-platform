@@ -220,6 +220,59 @@
   }
 
   /*
+   * Landscape notch safe areas. The root viewport is `viewport-fit=cover` (so
+   * the bottom tab bar / dialogs can pad for the home indicator), which also
+   * lets content run under the notch and rounded corners on the LEFT/RIGHT of
+   * a phone held sideways -- page gutters are only px-4..px-6, narrower than
+   * the ~47px landscape inset, so text was clipped. Padding <body> once covers
+   * every layout. The insets are 0 in portrait and on desktop, so nothing
+   * moves there. The strips this exposes take the body ground: paper by
+   * default, and ink when the member app's ink shell is on the page (below),
+   * so a sideways phone shows no light bars beside the dark app.
+   */
+  body {
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+  }
+  body:has([data-surface="ink"]) {
+    background: var(--brand-background);
+  }
+
+  /*
+   * iOS Safari zooms the whole page when a text control with a font-size
+   * under 16px is focused, and doesn't zoom back -- leaving the member
+   * mid-form on a sideways-scrolling, magnified screen. Most of our controls
+   * are text-sm (14px), so on touch devices every text-entry control is
+   * lifted to at least 16px. Desktop (fine pointer) keeps the designed size.
+   *
+   * Two rules because of the cascade: this base-layer rule covers controls
+   * that inherit their size (max() keeps an inherited LARGER size), but any
+   * Tailwind size utility on the control itself (utilities layer) beats the
+   * base layer -- those are handled by the utilities-layer rule further down,
+   * which only targets the sub-16px utilities so larger ones are untouched.
+   */
+  @media (pointer: coarse) {
+    input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"], [type="submit"], [type="button"], [type="reset"], [type="image"], [type="hidden"]),
+    select,
+    textarea {
+      font-size: max(16px, 1em);
+    }
+  }
+
+  /*
+   * iOS renders an EMPTY date/time input collapsed to a sliver (its value
+   * box has no intrinsic height until a value is picked) and ignores
+   * text-align, so the signup date-of-birth / reminder-time fields looked
+   * broken next to the text inputs. Give the value box a line of height and
+   * align it like the other fields. WebKit-only pseudo-element: no-op
+   * elsewhere.
+   */
+  input::-webkit-date-and-time-value {
+    min-height: 1.5em;
+    text-align: start;
+  }
+
+  /*
    * One consistent focus ring for the whole app, per the redesign's rule:
    * "Focus: 2px solid #ec3013, offset 2px. Never leave a default browser
    * focus ring." Scoped to :focus-visible so it only shows for keyboard
@@ -230,6 +283,32 @@
   :focus-visible {
     outline: 2px solid var(--brand-accent-vivid);
     outline-offset: 2px;
+  }
+}
+
+/*
+ * Companion to the base-layer iOS focus-zoom rule above. A control carrying
+ * its own sub-16px size utility (text-xs / text-sm / text-[10..15px], with or
+ * without a breakpoint prefix) wins over that base rule, so it is lifted
+ * here, inside the utilities layer, by a selector one element more specific
+ * than a lone utility class. Only the sub-16px sizes are matched, so a control
+ * deliberately set larger (text-base and up) keeps its size. Touch devices
+ * only: the desktop look is unchanged.
+ */
+@layer utilities {
+  @media (pointer: coarse) {
+    :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"], [type="submit"], [type="button"], [type="reset"], [type="image"], [type="hidden"]), select, textarea):is(
+        [class*="text-xs"],
+        [class*="text-sm"],
+        [class*="text-[10px]"],
+        [class*="text-[11px]"],
+        [class*="text-[12px]"],
+        [class*="text-[13px]"],
+        [class*="text-[14px]"],
+        [class*="text-[15px]"]
+      ) {
+      font-size: 16px;
+    }
   }
 }
 

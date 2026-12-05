@@ -169,7 +169,7 @@ export function BrainAutoOrganize({
           type="button"
           onClick={propose}
           disabled={proposePending || itemIds.length === 0}
-          className="border border-brand-accent px-3 py-1.5 text-[11px] font-extrabold uppercase tracking-[0.14em] text-brand-accent-deep transition-colors hover:bg-brand-accent hover:text-brand-accent-foreground disabled:opacity-40"
+          className="border border-brand-accent px-3 py-1.5 text-[11px] font-extrabold uppercase tracking-[0.14em] text-brand-accent-deep transition-colors hover:bg-brand-accent hover:text-brand-accent-foreground disabled:opacity-40 pointer-coarse:min-h-10"
         >
           {proposePending
             ? progress
@@ -224,7 +224,7 @@ export function BrainAutoOrganize({
             type="button"
             onClick={apply}
             disabled={applyPending || selectedCount === 0}
-            className="bg-brand-accent px-4 py-1.5 text-[11px] font-extrabold uppercase tracking-[0.14em] text-brand-accent-foreground disabled:opacity-50"
+            className="bg-brand-accent px-4 py-1.5 text-[11px] font-extrabold uppercase tracking-[0.14em] text-brand-accent-foreground disabled:opacity-50 pointer-coarse:min-h-10"
           >
             {applyPending ? "Applying…" : `Apply ${selectedCount} selected`}
           </button>
@@ -235,7 +235,7 @@ export function BrainAutoOrganize({
               setError(null);
             }}
             disabled={applyPending}
-            className="px-2 py-1.5 text-[11px] font-extrabold uppercase tracking-[0.14em] text-muted hover:text-foreground disabled:opacity-50"
+            className="px-2 py-1.5 text-[11px] font-extrabold uppercase tracking-[0.14em] text-muted hover:text-foreground disabled:opacity-50 pointer-coarse:min-h-10"
           >
             Discard
           </button>
@@ -263,7 +263,7 @@ export function BrainAutoOrganize({
                   checked={included}
                   onChange={() => toggle(p.itemId)}
                   aria-label={`Include ${p.title}`}
-                  className="mt-1 h-4 w-4 shrink-0"
+                  className="mt-1 h-4 w-4 shrink-0 pointer-coarse:mt-0 pointer-coarse:h-6 pointer-coarse:w-6"
                 />
                 <div className={`min-w-0 flex-1 ${included ? "" : "opacity-40"}`}>
                   <span className="block truncate text-sm font-semibold">{p.title}</span>
@@ -279,12 +279,12 @@ export function BrainAutoOrganize({
                           placeholder="New folder name"
                           maxLength={80}
                           aria-label={`New folder name for ${p.title}`}
-                          className="border border-rule-border bg-transparent px-2 py-0.5 text-xs"
+                          className="max-w-full border border-rule-border bg-transparent px-2 py-0.5 text-xs pointer-coarse:min-h-10"
                         />
                         <button
                           type="button"
                           onClick={() => exitCustom(p.itemId, p.folder)}
-                          className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-muted hover:text-foreground"
+                          className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-muted hover:text-foreground pointer-coarse:min-h-10"
                         >
                           Pick existing
                         </button>
@@ -297,7 +297,7 @@ export function BrainAutoOrganize({
                           else setFolder(p.itemId, e.target.value);
                         }}
                         aria-label={`Folder for ${p.title}`}
-                        className="max-w-[12rem] truncate border border-rule-border bg-transparent px-2 py-0.5 text-xs font-semibold"
+                        className="max-w-[min(12rem,100%)] truncate border border-rule-border bg-transparent px-2 py-0.5 text-xs font-semibold pointer-coarse:min-h-10"
                       >
                         {optionNames.map((name) => (
                           <option key={name} value={name}>

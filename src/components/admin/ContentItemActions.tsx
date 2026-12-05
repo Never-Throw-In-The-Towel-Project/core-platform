@@ -25,10 +25,10 @@ export function ContentItemActions({
   const error = pubState.status === "error" ? pubState.message : delState.status === "error" ? delState.message : null;
 
   return (
-    <span className="flex shrink-0 items-center gap-2">
+    <span className="flex max-w-full shrink-0 flex-wrap items-center gap-2">
       <Link
         href={`/admin/content/${id}/edit`}
-        className="border border-rule-border px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-[0.14em] text-muted hover:text-foreground"
+        className="border border-rule-border px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-[0.14em] text-muted hover:text-foreground pointer-coarse:py-3"
       >
         Edit
       </Link>
@@ -38,7 +38,7 @@ export function ContentItemActions({
         <button
           type="submit"
           disabled={pubPending}
-          className="border border-rule-border px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-[0.14em] text-muted hover:text-foreground disabled:opacity-50"
+          className="border border-rule-border px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-[0.14em] text-muted hover:text-foreground disabled:opacity-50 pointer-coarse:min-h-10"
         >
           {pubPending ? "…" : isPublished ? "Unpublish" : "Publish"}
         </button>
@@ -53,7 +53,7 @@ export function ContentItemActions({
         <button
           type="submit"
           disabled={delPending}
-          className="border border-rule-border px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-[0.14em] text-brand-accent-deep hover:bg-brand-accent hover:text-brand-accent-foreground disabled:opacity-50"
+          className="border border-rule-border px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-[0.14em] text-brand-accent-deep hover:bg-brand-accent hover:text-brand-accent-foreground disabled:opacity-50 pointer-coarse:min-h-10"
         >
           {delPending ? "…" : "Delete"}
         </button>

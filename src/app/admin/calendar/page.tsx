@@ -120,7 +120,7 @@ export default async function ContentCalendarPage({
   const channelLabel = channelOptions.find((o) => o.value === channel)?.label ?? "All channels";
 
   return (
-    <main className="mx-auto max-w-7xl px-6 py-10">
+    <main className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
       <AdminPageHeader
         title="Calendar"
         description={
@@ -192,7 +192,7 @@ function ViewTab({ href, label, active }: { href: string; label: string; active:
     <Link
       href={href}
       aria-current={active ? "page" : undefined}
-      className={`-mb-px border-b-2 px-4 py-2 text-xs font-extrabold uppercase tracking-[0.14em] transition-colors ${
+      className={`-mb-px border-b-2 px-4 py-2 text-xs font-extrabold uppercase tracking-[0.14em] transition-colors pointer-coarse:py-3 ${
         active ? "border-brand-accent text-foreground" : "border-transparent text-muted hover:text-foreground"
       }`}
     >
@@ -350,7 +350,7 @@ function MonthView({
   return (
     <>
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <NavLink href={calendarHref("month", channel, monthParam(prev.year, prev.monthIndex))} label="‹ Prev" />
           <h2 className="text-sm font-extrabold tracking-tight">{monthTitle(year, monthIndex)}</h2>
           <NavLink href={calendarHref("month", channel, monthParam(next.year, next.monthIndex))} label="Next ›" />
@@ -519,7 +519,7 @@ function EditLink({ id }: { id: string }) {
   return (
     <Link
       href={`/admin/content/${id}/edit`}
-      className="shrink-0 border border-rule-border px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-[0.12em] text-muted hover:text-foreground"
+      className="shrink-0 border border-rule-border px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-[0.12em] text-muted hover:text-foreground pointer-coarse:py-3"
     >
       Edit
     </Link>
@@ -530,7 +530,7 @@ function NavLink({ href, label }: { href: string; label: string }) {
   return (
     <Link
       href={href}
-      className="border border-rule-border px-3 py-2 text-[10px] font-extrabold uppercase tracking-[0.12em] text-muted hover:text-foreground"
+      className="border border-rule-border px-3 py-2 text-[10px] font-extrabold uppercase tracking-[0.12em] text-muted hover:text-foreground pointer-coarse:py-3"
     >
       {label}
     </Link>
@@ -588,7 +588,7 @@ function AddComposer({
         </div>
         <Link
           href={backHref}
-          className="shrink-0 px-2 py-1 text-[11px] font-extrabold uppercase tracking-[0.14em] text-muted hover:text-foreground"
+          className="shrink-0 px-2 py-1 text-[11px] font-extrabold uppercase tracking-[0.14em] text-muted hover:text-foreground pointer-coarse:py-3"
         >
           Cancel
         </Link>

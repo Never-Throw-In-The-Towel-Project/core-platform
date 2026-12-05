@@ -34,7 +34,7 @@ export function AccountSettingsCard({
       {email && (
         <div className="border border-rule-hairline p-4">
           <p className="text-sm font-medium">Email</p>
-          <p className="mt-1 text-sm text-muted">{email}</p>
+          <p className="mt-1 text-sm text-muted [overflow-wrap:anywhere]">{email}</p>
           <p className="mt-2 text-xs text-muted">Your sign-in email. To change it, contact NTITT support.</p>
         </div>
       )}

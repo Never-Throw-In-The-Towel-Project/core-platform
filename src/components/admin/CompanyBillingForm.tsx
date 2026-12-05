@@ -55,6 +55,7 @@ export function CompanyBillingForm({
             className={INPUT}
             type="number"
             name="seats"
+            inputMode="numeric"
             min={1}
             step={1}
             value={seats}
@@ -70,6 +71,7 @@ export function CompanyBillingForm({
               className="w-full border border-rule-border bg-transparent py-2 pl-7 pr-3 text-sm focus:border-foreground focus:outline-none"
               type="number"
               name="perHeadPricePounds"
+              inputMode="decimal"
               min={0}
               step="0.01"
               value={pounds}

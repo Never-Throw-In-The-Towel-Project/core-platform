@@ -60,7 +60,7 @@ export function VideoUploadField({
           <button
             type="button"
             onClick={onRemove}
-            className="text-[11px] font-extrabold uppercase tracking-wide text-brand-accent-deep hover:underline"
+            className="-my-2 py-2 text-[11px] font-extrabold uppercase tracking-wide text-brand-accent-deep hover:underline"
           >
             Remove
           </button>
@@ -115,7 +115,15 @@ export function VideoUploadField({
               <path d="M10 9l5 3-5 3V9z" fill="currentColor" />
             </svg>
             <span className="text-sm font-semibold text-foreground">
-              {uploading ? "Uploading…" : "Click to upload or drag a video here"}
+              {uploading ? (
+                "Uploading…"
+              ) : (
+                <>
+                  {/* Touch screens can't click or drag a file: say "tap" there. */}
+                  <span className="pointer-coarse:hidden">Click to upload or drag a video here</span>
+                  <span className="hidden pointer-coarse:inline">Tap to choose a video</span>
+                </>
+              )}
             </span>
             <span className="text-xs text-muted">MP4, WebM, MOV or OGG · up to 200MB</span>
           </label>

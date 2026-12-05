@@ -67,7 +67,7 @@ export default async function ChallengeDetailPage({ params }: { params: Promise<
         <div className="mx-auto max-w-3xl px-6 py-12">
           <Link
             href="/challenges"
-            className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-brand-accent-light-2 hover:underline"
+            className="-my-3 inline-block py-3 text-[11px] font-extrabold uppercase tracking-[0.16em] text-brand-accent-light-2 hover:underline"
           >
             ← All challenges
           </Link>
@@ -82,7 +82,7 @@ export default async function ChallengeDetailPage({ params }: { params: Promise<
               </span>
             )}
           </div>
-          <h1 className="mt-2 text-4xl font-extrabold leading-tight tracking-tight sm:text-5xl">{challenge.title}</h1>
+          <h1 className="mt-2 text-4xl font-extrabold leading-tight tracking-tight break-words sm:text-5xl">{challenge.title}</h1>
           {challenge.summary && <p className="mt-4 max-w-xl text-muted-on-ink-2">{challenge.summary}</p>}
 
           {enrolled && (
