@@ -394,9 +394,10 @@ function MonthView({
 
       {/* Weekday header row. The 7-column month grid scrolls horizontally on
           narrow screens (min-w) so cells keep a usable width instead of crushing
-          to ~49px — same approach as the Week board. */}
+          to ~49px — same approach as the Week board. On touch the cells are a
+          little wider still, so a chip's full-size Move and × fit on one row. */}
       <div className="mt-4 overflow-x-auto">
-      <div className="grid min-w-[44rem] grid-cols-7 border-l border-t border-rule-hairline">
+      <div className="grid min-w-[44rem] grid-cols-7 pointer-coarse:min-w-[52rem] border-l border-t border-rule-hairline">
         {WEEKDAY_HEADERS.map((d) => (
           <div
             key={d}
@@ -433,8 +434,13 @@ function MonthView({
                 {cellItems.map((item) => (
                   <li key={item.id}>
                     <CalendarDraggable itemId={item.id}>
+                      {/* One row on desktop (title · move · ×). On touch the
+                          title takes its own line and Move (filling the row) / ×
+                          sit beneath it at full tap size, since drag-and-drop
+                          doesn't work there and the cell is too narrow for all
+                          three inline. */}
                       <div
-                        className={`flex items-center gap-1 px-1 py-0.5 text-[10px] leading-tight ${
+                        className={`relative flex flex-wrap items-center gap-1 px-1 py-0.5 text-[10px] leading-tight pointer-coarse:gap-x-0 ${
                           item.is_published
                             ? "border border-rule-border text-foreground"
                             : "bg-brand-accent text-brand-accent-foreground"
@@ -443,11 +449,22 @@ function MonthView({
                         <Link
                           href={`/admin/content/${item.id}/edit`}
                           draggable={false}
-                          className="min-w-0 flex-1 truncate hover:underline"
+                          className="min-w-0 flex-1 truncate hover:underline pointer-coarse:basis-full pointer-coarse:py-1"
                         >
                           {item.title}
                         </Link>
-                        <ScheduleControl itemId={item.id} scheduledFor={item.scheduled_for} mode="clear" />
+                        <ScheduleControl
+                          itemId={item.id}
+                          itemTitle={item.title}
+                          scheduledFor={item.scheduled_for}
+                          mode="move"
+                        />
+                        <ScheduleControl
+                          itemId={item.id}
+                          itemTitle={item.title}
+                          scheduledFor={item.scheduled_for}
+                          mode="clear"
+                        />
                       </div>
                     </CalendarDraggable>
                   </li>
