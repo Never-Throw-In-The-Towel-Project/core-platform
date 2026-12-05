@@ -51,14 +51,22 @@ Everything below is **project/hosting configuration** — no code changes.
 **Enable** → type **HTTPS** → URI `https://neverthrowinthetowel.uk/api/auth/send-email`
 → **Generate secret**. Copy the generated `v1,whsec_…` value.
 
-_Or_ via `supabase config push`: `[auth.hook.send_email]` is already in
-`config.toml`; export `SUPABASE_AUTH_HOOK_SECRET` and push.
+Don't use `supabase config push` for this: `config.toml` is local-dev config
+(`site_url` is `http://localhost:3000`) and pushing it would overwrite the live
+Auth settings.
 
 ### Step 2 — Set the secret on the app deployment
 
 Set the **same** `v1,whsec_…` value as `SUPABASE_AUTH_HOOK_SECRET` on the Vercel
 project (Production + Preview) and redeploy. The endpoint rejects any request it
 can't verify with this secret, so the hook won't work until both sides match.
+
+Also set it as a Supabase **project secret** under the same name (Dashboard →
+Edge Functions → Secrets, or `npx supabase secrets set
+SUPABASE_AUTH_HOOK_SECRET=…`). The Supabase GitHub integration validates
+`config.toml` before deploying migrations on each merge to `main`, and fails
+("Invalid hook config") without it. See `docs/POST_MERGE_PROD_CHECKLIST.md` §1.
+If you ever rotate the secret, update all three places.
 
 That's it — the domain is already verified and `BREVO_API_KEY` / `BREVO_SENDER_EMAIL`
 are already set, so branded auth mail flows the moment the hook is on.
