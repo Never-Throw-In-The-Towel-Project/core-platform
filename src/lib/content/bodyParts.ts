@@ -37,6 +37,16 @@ export const UNGROUPED_LABEL = "More to try";
 
 export type BodyPartRow = { key: BodyPartKey | typeof UNGROUPED_KEY; label: string; items: ContentItem[] };
 
+/** The "Home workouts" sub-category leading the Physical Fitness view. */
+export const HOME_WORKOUTS_KEY = "home" as const;
+export const HOME_WORKOUTS_LABEL = "Home workouts";
+
+export type PhysicalFitnessRow = {
+  key: BodyPartRow["key"] | typeof HOME_WORKOUTS_KEY;
+  label: string;
+  items: ContentItem[];
+};
+
 const TAG_TO_GROUPS: ReadonlyMap<string, BodyPartKey[]> = (() => {
   const map = new Map<string, BodyPartKey[]>();
   for (const group of BODY_PART_GROUPS) {
@@ -76,4 +86,19 @@ export function groupByBodyPart(items: ContentItem[]): BodyPartRow[] {
   }));
   ordered.push({ key: UNGROUPED_KEY, label: UNGROUPED_LABEL, items: rows.get(UNGROUPED_KEY) ?? [] });
   return ordered.filter((r) => r.items.length > 0);
+}
+
+/**
+ * The Physical Fitness carousels: a leading "Home workouts" row, then the
+ * body-part rows (groupByBodyPart). "Home" is NOT guessed from tags -- it's the
+ * explicit content_items.workout_setting classification content ops set in the
+ * Studio / CSV importer, the same source Workout Wednesday's Home mode reads
+ * (listWorkoutVideos), so one decision drives both. A home video ALSO stays in
+ * its body-part rows (a member browsing Chest should still find it). The Home
+ * row is dropped when nothing is classified home, like every other empty row.
+ */
+export function physicalFitnessRows(items: ContentItem[]): PhysicalFitnessRow[] {
+  const home = items.filter((i) => i.workout_setting === "home");
+  const rows: PhysicalFitnessRow[] = groupByBodyPart(items);
+  return home.length > 0 ? [{ key: HOME_WORKOUTS_KEY, label: HOME_WORKOUTS_LABEL, items: home }, ...rows] : rows;
 }
