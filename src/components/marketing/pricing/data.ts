@@ -120,6 +120,7 @@ export const COACHING = {
       blurb: "Online or in person, arranged directly with Anthony.",
     },
   ] satisfies CoachingInclude[],
+  priceNote: "VAT exempt. No minimum term.",
   closingHeadline: "Stop putting off the changes you know you need to make.",
   closingNote: "Spaces are limited so everyone gets the personal attention they deserve.",
   applyCta: "Apply to work with Anthony",
@@ -142,7 +143,7 @@ export const PRICING_FAQS: Faq[] = [
   proFaq("Do I need a card to start?"),
   {
     q: "How much is one-to-one coaching?",
-    a: `${formatGbp(COACHING_MONTHLY_PENCE)} a month, for two private sessions every month and WhatsApp access to Anthony between them. Spaces are limited and coaching is by application — get in touch to apply.`,
+    a: `${formatGbp(COACHING_MONTHLY_PENCE)} a month (VAT exempt, with no minimum term), for two private sessions every month and WhatsApp access to Anthony between them. Spaces are limited and coaching is by application — get in touch to apply.`,
   },
   proFaq("Can I cancel any time?"),
   {

@@ -8,6 +8,12 @@ describe("one-to-one coaching pricing", () => {
     expect(formatGbp(COACHING_MONTHLY_PENCE)).toBe("£247.00");
   });
 
+  it("states it is VAT exempt with no minimum term", () => {
+    expect(COACHING.priceNote).toBe("VAT exempt. No minimum term.");
+    const faq = PRICING_FAQS.find((f) => f.q === "How much is one-to-one coaching?");
+    expect(faq?.a).toMatch(/VAT exempt, with no minimum term/);
+  });
+
   it("is no longer listed as priced on enquiry", () => {
     expect(IN_PERSON_SERVICES.map((s) => s.title)).not.toContain(COACHING.title);
   });

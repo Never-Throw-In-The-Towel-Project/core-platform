@@ -1,7 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { formatGbp } from "@/lib/billing/plans";
-import { COACHING_MONTHLY_PENCE } from "@/components/marketing/pricing/data";
+import { COACHING, COACHING_MONTHLY_PENCE } from "@/components/marketing/pricing/data";
 
 // Real copy from neverthrowinthetowel.com's One-to-One Coaching page,
 // ported over verbatim -- see the conversation this shipped from for source
@@ -69,6 +69,7 @@ export default function CoachingPage() {
           <span className="text-4xl font-extrabold tracking-tight">{formatGbp(COACHING_MONTHLY_PENCE)}</span>
           <span className="text-sm font-semibold text-brand-foreground/70">/ month</span>
         </p>
+        <p className="mt-1 text-sm text-brand-foreground/70">{COACHING.priceNote}</p>
         <a
           href={CONTACT_MAILTO}
           className="mt-6 inline-block bg-background px-6 py-3 font-extrabold uppercase tracking-wide text-foreground"

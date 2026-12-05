@@ -291,6 +291,7 @@ function CoachingCard() {
             <span className="text-5xl font-extrabold tracking-tight">{formatGbp(COACHING_MONTHLY_PENCE)}</span>
             <span className="text-sm font-semibold text-muted">/ month</span>
           </p>
+          <p className="mt-2 text-sm text-muted">{COACHING.priceNote}</p>
 
           <div className="mt-7 flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-6 lg:flex-col lg:items-start lg:gap-5">
             <a
