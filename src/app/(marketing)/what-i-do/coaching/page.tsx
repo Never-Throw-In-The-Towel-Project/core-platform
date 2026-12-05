@@ -5,7 +5,8 @@ import { COACHING, COACHING_MONTHLY_PENCE } from "@/components/marketing/pricing
 import { CoachingIconSvg } from "@/components/marketing/pricing/CoachingIcon";
 
 // The intro is real copy from neverthrowinthetowel.com's One-to-One Coaching
-// page (two typos in the source lightly cleaned up, no change in meaning). The
+// page (two typos lightly cleaned up; "thousands of men" made gender-neutral as
+// "thousands of people", like the rest of the coaching copy). The
 // offer itself -- badge, tagline, what you get, price, apply CTA -- comes from
 // COACHING in pricing/data.ts, the same source as the /pricing coaching card,
 // so the two pages always describe the same service at the same price.
@@ -28,9 +29,8 @@ export default function CoachingPage() {
         <div className="mx-auto grid max-w-4xl grid-cols-1 items-center gap-10 md:grid-cols-2">
           <div className="space-y-4 text-sm leading-relaxed text-foreground/80">
             <p>
-              Anthony has worked with thousands of men specifically from a 1-to-1 setting — from his work with the
-              Never Throw in the Towel Project and his work in the hair industry from 1-to-1 in the barber&apos;s
-              chair.
+              Anthony has worked with thousands of people specifically in a 1-to-1 setting — from his work with the
+              Never Throw in the Towel Project and his work in the hair industry, 1-to-1 in the barber&apos;s chair.
             </p>
             <p>
               The strapline of the Thrive Project is &quot;you make the change.&quot; Anthony is passionate about
