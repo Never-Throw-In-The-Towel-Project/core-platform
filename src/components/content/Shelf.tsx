@@ -1,12 +1,14 @@
 import Link from "next/link";
 import { ContentCard } from "@/components/content/ContentCard";
+import { ShelfStrip } from "@/components/content/ShelfStrip";
 import type { ContentItem, ContentType } from "@/types/database";
 
 /**
  * A Library "shelf": an editorial row from the dark content-OS design — an
  * eyebrow + title + description, an optional "See all" link, a large
- * red-bordered anchor card, and a horizontally-scrolling strip of the rest.
- * Server component (no hooks); the page passes already-fetched items. On the
+ * red-bordered anchor card, and a horizontally-scrolling strip of the rest
+ * (with ‹ › paging buttons, ShelfStrip). Server component; the page passes
+ * already-fetched items. On the
  * Library's data-surface="ink" scope every token resolves to the ink palette.
  */
 export function Shelf({
@@ -60,13 +62,13 @@ export function Shelf({
       <div className="mt-5 grid gap-4 lg:grid-cols-[20rem_minmax(0,1fr)]">
         <ShelfAnchor item={anchor} />
         {strip.length > 0 && (
-          <div className="flex gap-4 overflow-x-auto pb-2">
+          <ShelfStrip label={title}>
             {strip.map((item) => (
               <div key={item.id} className="w-52 shrink-0 sm:w-56">
                 <ContentCard item={item} />
               </div>
             ))}
-          </div>
+          </ShelfStrip>
         )}
       </div>
     </section>
