@@ -5,9 +5,8 @@ import { submitThemedCheckin } from "@/lib/actions/themedCheckin";
 import { initialRoutineState } from "@/lib/actions/routineState";
 import type { ThemedInitial } from "@/lib/routines/checkinPrefill";
 import { RoutineComplete } from "./RoutineComplete";
+import { CheckinPrompts } from "./CheckinPrompts";
 import { CHECKIN_CONFIG, FRIDAY_GOAL_OPTIONS, type TextCheckinWeekday } from "@/lib/routines/checkinConfig";
-
-const SCALE_1_TO_10 = Array.from({ length: 10 }, (_, i) => i + 1);
 
 const EMPTY: ThemedInitial = { answers: {}, goals: [] };
 
@@ -17,6 +16,12 @@ type Props = {
   mondayGoals?: string[];
   /** Thursday only: this week's rotating quote. */
   quote?: { quote_text: string; author: string | null } | null;
+  /**
+   * Monday only: what the member wrote on Set Up Sunday for this week, read back
+   * (like Monday's goals on Friday) to close the Sunday -> Monday loop. Omitted
+   * or empty when Sunday was skipped -- the card simply doesn't render.
+   */
+  sundayPlan?: SundayPlan | null;
   /** Tuesday only: this month's podcast episode, surfaced on the first Tuesday. */
   podcastEpisode?: { title: string; embed_url: string } | null;
   /**
@@ -26,7 +31,16 @@ type Props = {
   initial?: ThemedInitial;
 };
 
-export function ThemedCheckinForm({ weekday, mondayGoals, quote, podcastEpisode, initial = EMPTY }: Props) {
+export type SundayPlan = { planPrep: string; mondayTask: string };
+
+export function ThemedCheckinForm({
+  weekday,
+  mondayGoals,
+  quote,
+  podcastEpisode,
+  sundayPlan,
+  initial = EMPTY,
+}: Props) {
   const [state, formAction, isPending] = useActionState(submitThemedCheckin, initialRoutineState);
   const config = CHECKIN_CONFIG[weekday];
 
@@ -41,6 +55,33 @@ export function ThemedCheckinForm({ weekday, mondayGoals, quote, podcastEpisode,
         <h1 className="text-2xl font-extrabold tracking-tight">{config.title}</h1>
         <p className="text-muted">{config.subtitle}</p>
       </header>
+
+      {/* Momentum Monday: yesterday's Set Up Sunday, read back. Private to the
+          member (their own row); nothing here is reported. */}
+      {weekday === "monday" && sundayPlan && (sundayPlan.planPrep || sundayPlan.mondayTask) && (
+        <section aria-labelledby="sunday-plan-heading" className="border border-rule-hairline p-4 text-sm">
+          <h2
+            id="sunday-plan-heading"
+            className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-muted"
+          >
+            From your Set Up Sunday
+          </h2>
+          <dl className="mt-3 space-y-3">
+            {sundayPlan.planPrep && (
+              <div>
+                <dt className="font-medium">What I planned to set up a good start to Monday</dt>
+                <dd className="mt-1 whitespace-pre-line break-words text-muted">{sundayPlan.planPrep}</dd>
+              </div>
+            )}
+            {sundayPlan.mondayTask && (
+              <div>
+                <dt className="font-medium">The one task to make Monday feel easier</dt>
+                <dd className="mt-1 whitespace-pre-line break-words text-muted">{sundayPlan.mondayTask}</dd>
+              </div>
+            )}
+          </dl>
+        </section>
+      )}
 
       {quote && (
         <blockquote className="border border-rule-hairline p-4 text-sm italic">
@@ -101,49 +142,7 @@ export function ThemedCheckinForm({ weekday, mondayGoals, quote, podcastEpisode,
         </fieldset>
       )}
 
-      {config.fields.map((field) =>
-        field.type === "scale" ? (
-          <fieldset key={field.key} className="text-sm">
-            <legend className="mb-2 font-medium">{field.label}</legend>
-            <div className="grid grid-cols-5 gap-2 sm:flex sm:flex-wrap">
-              {SCALE_1_TO_10.map((n) => (
-                <label key={n}>
-                  <input
-                    type="radio"
-                    name={field.key}
-                    value={n}
-                    defaultChecked={initial.answers[field.key] === String(n)}
-                    className="peer sr-only"
-                  />
-                  <span className="flex h-11 w-full cursor-pointer items-center justify-center border border-rule-border text-sm sm:w-11 lg:h-9 lg:w-9 peer-checked:bg-brand-accent peer-checked:text-brand-accent-foreground">
-                    {n}
-                  </span>
-                </label>
-              ))}
-            </div>
-            <p className="mt-1 text-xs text-muted">Private to you. Never shared or reported.</p>
-          </fieldset>
-        ) : (
-          <label key={field.key} className="block text-sm">
-            <span className="font-medium">{field.label}</span>
-            {field.type === "textarea" ? (
-              <textarea
-                name={field.key}
-                rows={2}
-                defaultValue={initial.answers[field.key] ?? ""}
-                className="mt-1 w-full border border-rule-border bg-transparent px-3 py-2"
-              />
-            ) : (
-              <input
-                name={field.key}
-                type="text"
-                defaultValue={initial.answers[field.key] ?? ""}
-                className="mt-1 w-full border border-rule-border bg-transparent px-3 py-2"
-              />
-            )}
-          </label>
-        )
-      )}
+      <CheckinPrompts fields={config.fields} answers={initial.answers} />
 
       {state.status === "error" && <p className="text-sm text-brand-accent-deep">{state.message}</p>}
 

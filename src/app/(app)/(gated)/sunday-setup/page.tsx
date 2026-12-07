@@ -12,15 +12,16 @@ export default async function SundaySetupPage() {
     redirect("/home");
   }
 
-  // Pre-fill this Sunday's already-saved setup (keyed on next Monday, like the
-  // action) so a second, partial submit can't wipe the first (finding E2).
+  // Pre-fill this Sunday's already-saved journal (keyed on next Monday, like the
+  // action) so a second, partial submit can't wipe the first (finding E2). The
+  // legacy columns are read only so pre-journal text folds into Notes.
   // Best-effort: any failure just renders a blank form.
   let initial: SundaySetupInitial = toSundaySetupInitial(null);
   try {
     const privateClient = await createClient("private");
     const { data } = await privateClient
       .from("sunday_setups")
-      .select("prep_notes, intention")
+      .select("answers, prep_notes, intention")
       .eq("user_id", profile.id)
       .eq("week_start_date", getNextMonday(new Date(), profile.timezone))
       .maybeSingle();

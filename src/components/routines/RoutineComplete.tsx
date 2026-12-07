@@ -17,7 +17,7 @@ import { useRouter } from "next/navigation";
  */
 const REDIRECT_MS = 2000;
 
-export function RoutineComplete({ title }: { title: string }) {
+export function RoutineComplete({ title, message }: { title: string; message?: string }) {
   const router = useRouter();
 
   useEffect(() => {
@@ -36,6 +36,7 @@ export function RoutineComplete({ title }: { title: string }) {
         </svg>
       </span>
       <h1 className="text-2xl font-extrabold tracking-tight">{title}</h1>
+      {message && <p className="font-semibold italic">{message}</p>}
       <p className="text-sm text-muted">Taking you back to Today…</p>
       <Link
         href="/home"

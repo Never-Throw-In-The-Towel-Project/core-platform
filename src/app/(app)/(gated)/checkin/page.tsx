@@ -10,9 +10,9 @@ import {
 } from "@/lib/routines/dates";
 import { getDailyQuote } from "@/lib/routines/workouts";
 import { listWorkoutVideos } from "@/lib/content/queries";
-import { ThemedCheckinForm } from "@/components/routines/ThemedCheckinForm";
+import { ThemedCheckinForm, type SundayPlan } from "@/components/routines/ThemedCheckinForm";
 import { WorkoutWednesdayForm } from "@/components/routines/WorkoutWednesdayForm";
-import { toThemedInitial, type ThemedInitial } from "@/lib/routines/checkinPrefill";
+import { toSundaySetupInitial, toThemedInitial, type ThemedInitial } from "@/lib/routines/checkinPrefill";
 import type { TextCheckinWeekday } from "@/lib/routines/checkinConfig";
 import type { ContentItem, Weekday, WorkoutSetting } from "@/types/database";
 
@@ -37,6 +37,31 @@ async function loadThemedInitial(
     .eq("weekday", weekday)
     .maybeSingle();
   return toThemedInitial(data);
+}
+
+// Momentum Monday reads back the Set Up Sunday written the day before (like
+// Friday reads back Monday's goals). sunday_setups is keyed on the Monday it
+// prepares for, so this week's Monday IS the key. Null on any gap -- Monday
+// then just shows no card, never an error or an empty "you skipped Sunday".
+async function loadSundayPlan(
+  privateClient: PrivateClient,
+  userId: string,
+  weekStart: string
+): Promise<SundayPlan | null> {
+  if (!privateClient) return null;
+  try {
+    const { data } = await privateClient
+      .from("sunday_setups")
+      .select("answers")
+      .eq("user_id", userId)
+      .eq("week_start_date", weekStart)
+      .maybeSingle();
+    const { answers } = toSundaySetupInitial(data);
+    const plan = { planPrep: answers.plan_prep ?? "", mondayTask: answers.monday_task ?? "" };
+    return plan.planPrep || plan.mondayTask ? plan : null;
+  } catch {
+    return null;
+  }
 }
 
 // The screen the Rail's hero card (today's own check-in) and its optional
@@ -190,6 +215,9 @@ async function renderCheckin(
     return <ThemedCheckinForm weekday="tuesday" podcastEpisode={podcastEpisode} initial={initial} />;
   }
 
-  const initial = await loadThemedInitial(privateClient, userId, weekStart, "monday");
-  return <ThemedCheckinForm weekday="monday" initial={initial} />;
+  const [initial, sundayPlan] = await Promise.all([
+    loadThemedInitial(privateClient, userId, weekStart, "monday"),
+    loadSundayPlan(privateClient, userId, weekStart),
+  ]);
+  return <ThemedCheckinForm weekday="monday" initial={initial} sundayPlan={sundayPlan} />;
 }

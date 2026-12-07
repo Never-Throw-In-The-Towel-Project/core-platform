@@ -95,16 +95,40 @@ export function toWeeklyReviewInitial(row: Row): WeeklyReviewInitial {
   };
 }
 
+/**
+ * Set Up Sunday's journal answers (`answers` jsonb, keyed by the prompt keys in
+ * SUNDAY_SETUP_CONFIG). Rows saved before the journal existed only have the
+ * legacy `prep_notes` / `intention` columns; the migration backfills those into
+ * `answers.notes`, and this mapper does the same fold as a fallback (a row the
+ * old app wrote in the deploy window), so legacy text is never lost from view.
+ */
 export type SundaySetupInitial = {
-  prepNotes: string;
-  intention: string;
+  answers: Record<string, string>;
 };
 
 export function toSundaySetupInitial(row: Row): SundaySetupInitial {
-  return {
-    prepNotes: str(row, "prep_notes"),
-    intention: str(row, "intention"),
-  };
+  const answers = stringAnswers(row);
+  if (!answers.notes) {
+    const prep = str(row, "prep_notes").trim();
+    const intention = str(row, "intention").trim();
+    const legacy = [prep, intention ? `Intention for the week: ${intention}` : ""]
+      .filter((part) => part.length > 0)
+      .join("\n\n");
+    if (legacy) answers.notes = legacy;
+  }
+  return { answers };
+}
+
+/** The string-valued entries of a row's `answers` jsonb (anything else dropped). */
+function stringAnswers(row: Row): Record<string, string> {
+  const answers: Record<string, string> = {};
+  const rawAnswers = row?.["answers"];
+  if (rawAnswers && typeof rawAnswers === "object") {
+    for (const [k, v] of Object.entries(rawAnswers as Record<string, unknown>)) {
+      if (typeof v === "string") answers[k] = v;
+    }
+  }
+  return answers;
 }
 
 /**
@@ -120,13 +144,7 @@ export type ThemedInitial = {
 };
 
 export function toThemedInitial(row: Row): ThemedInitial {
-  const answers: Record<string, string> = {};
-  const rawAnswers = row?.["answers"];
-  if (rawAnswers && typeof rawAnswers === "object") {
-    for (const [k, v] of Object.entries(rawAnswers as Record<string, unknown>)) {
-      if (typeof v === "string") answers[k] = v;
-    }
-  }
+  const answers = stringAnswers(row);
 
   const rawGoals = (row?.["goals"] as { goals?: unknown } | null | undefined)?.goals;
   const goals = Array.isArray(rawGoals)

@@ -9,10 +9,16 @@ import {
   catchUpEligibleWeekdays,
   getIsoWeekNumber,
   getMondayOfWeek,
+  getNextMonday,
   todayISODate,
   weekdayNameOrWeekend,
 } from "@/lib/routines/dates";
-import { CHECKIN_CONFIG, type TextCheckinWeekday } from "@/lib/routines/checkinConfig";
+import {
+  CHECKIN_CONFIG,
+  SUNDAY_SETUP_CONFIG,
+  type PromptField,
+  type TextCheckinWeekday,
+} from "@/lib/routines/checkinConfig";
 import type { Weekday } from "@/types/database";
 import { ProgressBand } from "@/components/today/ProgressBand";
 import { CheckinCard } from "@/components/today/CheckinCard";
@@ -71,10 +77,10 @@ function formatClock(timestamp: string | null, timeZone: string): string {
   });
 }
 
-/** Count how many of a text weekday's prompts already have a non-empty answer. */
-function countAnswered(weekday: TextCheckinWeekday, answers: Record<string, unknown> | null): number {
+/** Count how many of a journal's prompts already have a non-empty answer. */
+function countAnswered(fields: PromptField[], answers: Record<string, unknown> | null): number {
   if (!answers) return 0;
-  return CHECKIN_CONFIG[weekday].fields.filter((field) => {
+  return fields.filter((field) => {
     const value = answers[field.key];
     return typeof value === "string" && value.trim().length > 0;
   }).length;
@@ -105,6 +111,7 @@ export default async function HomePage() {
   const isoWeekday = isoWeekdayFromName(todayWeekday);
   const dayLabel = DAY_LABEL[isoWeekday];
   const isWeekday = todayWeekday !== "saturday" && todayWeekday !== "sunday";
+  const isSunday = todayWeekday === "sunday";
   const weeklyReviewOpen =
     todayWeekday === "friday" || todayWeekday === "saturday" || todayWeekday === "sunday";
   const mondayStart = getMondayOfWeek(now, timeZone);
@@ -130,6 +137,7 @@ export default async function HomePage() {
   let habitSummary: HabitEntrySummary = { hasAny: false, active: null };
   let standState: StandState = toStandState(null);
   let weeklyReviewDone = false;
+  let sundaySetupDone = false;
   let myRoutines: TodayRoutine[] = [];
 
   try {
@@ -150,6 +158,7 @@ export default async function HomePage() {
       { data: nightEntry },
       { data: todayCheckin },
       { data: weeklyReviewRow },
+      { data: sundaySetupRow },
       { data: company },
       dayItemsResult,
       myChallengesResult,
@@ -190,6 +199,17 @@ export default async function HomePage() {
             .eq("week_start_date", mondayStart)
             .maybeSingle()
         : Promise.resolve({ data: null }),
+      // This Sunday's Set Up Sunday (keyed on the Monday it prepares for) --
+      // drives Sunday's hero/row, its answered count and the Sunday cell in the
+      // week strip. Only read on a Sunday, the one day it can be written.
+      isSunday
+        ? privateClient
+            .from("sunday_setups")
+            .select("answers, completed_at")
+            .eq("user_id", profile.id)
+            .eq("week_start_date", getNextMonday(now, timeZone))
+            .maybeSingle()
+        : Promise.resolve({ data: null }),
       publicClient
         .from("companies")
         .select("name, welcome_copy, primary_color")
@@ -216,9 +236,18 @@ export default async function HomePage() {
     dayRating = (nightEntry?.day_rating as number | null) ?? null;
     if (isWeekday && todayWeekday !== "wednesday") {
       answeredToday = countAnswered(
-        todayWeekday as TextCheckinWeekday,
+        CHECKIN_CONFIG[todayWeekday as TextCheckinWeekday].fields,
         (todayCheckin?.answers as Record<string, unknown> | null) ?? null
       );
+    }
+    if (isSunday) {
+      // The two journal prompts (Notes is free-form, not counted -- same as
+      // the "N of 6 answered" line only counting the Mon-Fri prompts).
+      answeredToday = countAnswered(
+        SUNDAY_SETUP_CONFIG.fields,
+        (sundaySetupRow?.answers as Record<string, unknown> | null) ?? null
+      );
+      sundaySetupDone = Boolean(sundaySetupRow?.completed_at);
     }
     companyName = company?.name ?? "NTITT";
     companyMessage = (company?.welcome_copy as string | null) ?? null;
@@ -260,6 +289,7 @@ export default async function HomePage() {
     nightDone,
     answeredToday,
     weeklyReviewDone,
+    sundaySetupDone,
   });
 
   // Which routine/check-in status rows to show below the hero: everything the
@@ -292,6 +322,17 @@ export default async function HomePage() {
       trailing: done ? "Edit" : "12:00",
     });
   }
+  if (isSunday && phase.kind !== "sunday_setup") {
+    rows.push({
+      key: "sunday_setup",
+      eyebrow: "Today's check-in",
+      label: SUNDAY_SETUP_CONFIG.title,
+      done: sundaySetupDone,
+      href: "/sunday-setup",
+      meta: sundaySetupDone ? "Done · ready for Monday" : SUNDAY_SETUP_CONFIG.subtitle,
+      trailing: sundaySetupDone ? "Edit" : formatHM(profile.sunday_notification_time),
+    });
+  }
   if (phase.kind !== "night") {
     rows.push({
       key: "night",
@@ -318,11 +359,9 @@ export default async function HomePage() {
   // the rail; Fri/Sun still nudge toward it here.
   if (weeklyReviewOpen && phase.kind !== "weekly_review")
     alsoThisWeek.push({ label: "Weekly Review is open", href: "/weekly-review" });
-  if (todayWeekday === "sunday") {
-    alsoThisWeek.push({ label: "Set Up Sunday is open", href: "/sunday-setup" });
-  } else if (todayWeekday === "saturday") {
-    alsoThisWeek.push({ label: "Set Up Sunday opens tomorrow", href: "/sunday-setup" });
-  }
+  // Set Up Sunday isn't listed here: on Sunday it's the hero or a routine row
+  // (like every other day's journal), and on any other day /sunday-setup
+  // redirects straight back to Today, so a link to it would be a dead end.
   alsoThisWeek.push({ label: "Explore Training", href: "/content" });
 
   return (
@@ -349,6 +388,7 @@ export default async function HomePage() {
         weekDaysIn={isoWeekday}
         completedWeekdays={completedWeekdays}
         weeklyReviewDone={weeklyReviewDone}
+        sundaySetupDone={sundaySetupDone}
         todayKey={todayWeekday}
       />
 
@@ -372,17 +412,6 @@ export default async function HomePage() {
               answered={hero.answered}
               total={hero.total}
             />
-
-            {/* The ::after pads the 20px text link to a 44px tap target without
-                moving it (it overhangs into the space-y gap). */}
-            {hero.extraLink && (
-              <Link
-                href={hero.extraLink.href}
-                className="relative block text-sm font-semibold text-brand-accent-deep underline after:absolute after:inset-x-0 after:-inset-y-3"
-              >
-                {hero.extraLink.label}
-              </Link>
-            )}
 
             {/* Notice Board: an ad-hoc promo card (a Monday video, an image
                 quote, a Christmas-Day message) Anthony schedules for today.
@@ -448,6 +477,7 @@ export default async function HomePage() {
                   completedWeekdays={completedWeekdays}
                   todayKey={todayWeekday}
                   weeklyReviewDone={weeklyReviewDone}
+                  sundaySetupDone={sundaySetupDone}
                   onDark
                 />
               </div>
@@ -595,7 +625,6 @@ interface HeroSpec {
   ctaHref: string;
   answered?: number;
   total?: number;
-  extraLink?: { href: string; label: string };
 }
 
 /** Map the time-of-day phase to the focal hero card's content. */
@@ -605,12 +634,14 @@ function buildHero({
   nightDone,
   answeredToday,
   weeklyReviewDone,
+  sundaySetupDone,
 }: {
   phase: ReturnType<typeof resolveHomePhase>;
   morningDone: boolean;
   nightDone: boolean;
   answeredToday: number;
   weeklyReviewDone: boolean;
+  sundaySetupDone: boolean;
 }): HeroSpec {
   if (phase.kind === "morning") {
     return {
@@ -668,13 +699,16 @@ function buildHero({
     };
   }
 
-  // weekend_midday (Sunday)
+  // sunday_setup: Sunday's journal is the day's main card, exactly like a
+  // Mon-Fri check-in (header, title, N-of-2 answered, Start / Carry on).
+  const total = SUNDAY_SETUP_CONFIG.fields.length;
   return {
-    headerLabel: "Weekend",
-    title: "Enjoy the weekend.",
-    description: "Close the loop when you're ready.",
-    ctaLabel: "Weekly Review →",
-    ctaHref: "/weekly-review",
-    extraLink: phase.isSunday ? { href: "/sunday-setup", label: "Get set for Monday →" } : undefined,
+    headerLabel: "Today's Check-in · Sunday · 5 min",
+    title: SUNDAY_SETUP_CONFIG.title,
+    description: `${SUNDAY_SETUP_CONFIG.subtitle}. ${total} prompts, five minutes.`,
+    ctaLabel: sundaySetupDone ? "Review →" : answeredToday > 0 ? "Carry on →" : "Start →",
+    ctaHref: "/sunday-setup",
+    answered: answeredToday,
+    total,
   };
 }

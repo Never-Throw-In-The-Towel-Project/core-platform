@@ -234,8 +234,13 @@ export interface ThemedCheckin {
 export interface SundaySetup {
   id: string;
   user_id: string;
+  /** The Monday this setup prepares for (the day after the Sunday it was written). */
   week_start_date: string;
+  /** Journal answers keyed by prompt (plan_prep, monday_task, notes). */
+  answers: Record<string, unknown>;
+  /** LEGACY: pre-journal columns, no longer written (backfilled into answers.notes). */
   prep_notes: string | null;
+  /** LEGACY: see prep_notes. */
   intention: string | null;
   completed_at: string | null;
   created_at: string;
