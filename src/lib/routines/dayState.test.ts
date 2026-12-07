@@ -38,13 +38,22 @@ describe("resolveHomePhase", () => {
     }
   });
 
-  it("keeps Sunday on the morning/weekend-midday/night cadence", () => {
+  it("makes Set Up Sunday the midday journal, on the usual morning/night cutovers", () => {
     expect(resolveHomePhase(new Date("2026-11-08T08:00:00Z"), "UTC")).toEqual({ kind: "morning" });
-    expect(resolveHomePhase(new Date("2026-11-08T14:00:00Z"), "UTC")).toEqual({
-      kind: "weekend_midday",
-      isSunday: true,
-    });
+    expect(resolveHomePhase(new Date("2026-11-08T11:59:00Z"), "UTC")).toEqual({ kind: "morning" });
+    expect(resolveHomePhase(new Date("2026-11-08T12:00:00Z"), "UTC")).toEqual({ kind: "sunday_setup" });
+    expect(resolveHomePhase(new Date("2026-11-08T14:00:00Z"), "UTC")).toEqual({ kind: "sunday_setup" });
+    expect(resolveHomePhase(new Date("2026-11-08T18:59:00Z"), "UTC")).toEqual({ kind: "sunday_setup" });
+    expect(resolveHomePhase(new Date("2026-11-08T19:00:00Z"), "UTC")).toEqual({ kind: "night" });
     expect(resolveHomePhase(new Date("2026-11-08T21:00:00Z"), "UTC")).toEqual({ kind: "night" });
+  });
+
+  it("resolves Sunday in the member's own timezone, not the server's", () => {
+    // 2026-11-07 23:30 UTC is still Saturday in UTC but already Sunday
+    // 12:30 in Auckland (UTC+13 in November) -- Set Up Sunday there.
+    const instant = new Date("2026-11-07T23:30:00Z");
+    expect(resolveHomePhase(instant, "UTC")).toEqual({ kind: "weekly_review" });
+    expect(resolveHomePhase(instant, "Pacific/Auckland")).toEqual({ kind: "sunday_setup" });
   });
 
   it("keeps a Mon-Fri weekday on morning/themed/night", () => {

@@ -7,8 +7,9 @@ import type { Weekday } from "@/types/database";
 // Home-screen phase resolution, per the brief: Morning Routine "at the top
 // of the home screen before midday", the themed check-in "becomes the main
 // screen" after midday, Night Routine "at the top of the home screen after
-// 7pm". Weekday check-ins only exist Mon-Fri -- see docs/ARCHITECTURE.md
-// "week-journeys" for why weekends deliberately don't get one.
+// 7pm". The themed check-ins exist Mon-Fri; Saturday is anchored to the Weekly
+// Review and Sunday's midday is Set Up Sunday -- its own day's journal (stored
+// separately from the themed check-ins; see docs/ARCHITECTURE.md).
 export type HomePhase =
   | { kind: "morning" }
   | { kind: "themed"; weekday: Weekday }
@@ -17,7 +18,9 @@ export type HomePhase =
   // gate in lib/actions/weeklyReview.ts; this only anchors it to Saturday on
   // the Today board, per the brief.
   | { kind: "weekly_review" }
-  | { kind: "weekend_midday"; isSunday: boolean }
+  // Sunday midday: Set Up Sunday is the day's journal, the main card exactly
+  // like a Mon-Fri check-in. Morning/Night keep their usual cutovers.
+  | { kind: "sunday_setup" }
   | { kind: "night" };
 
 export function resolveHomePhase(now: Date, timeZone: TimeZone): HomePhase {
@@ -34,9 +37,7 @@ export function resolveHomePhase(now: Date, timeZone: TimeZone): HomePhase {
   if (hour < 12) return { kind: "morning" };
   if (hour >= 19) return { kind: "night" };
 
-  if (weekday === "sunday") {
-    return { kind: "weekend_midday", isSunday: true };
-  }
+  if (weekday === "sunday") return { kind: "sunday_setup" };
   return { kind: "themed", weekday };
 }
 

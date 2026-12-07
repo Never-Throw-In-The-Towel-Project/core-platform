@@ -14,6 +14,10 @@ export type PromptField = {
   // the server action needs no special handling -- it validates every field
   // as an optional string regardless of type.
   type: "textarea" | "text" | "scale";
+  /** Optional visible line count for a textarea (defaults to 2). */
+  rows?: number;
+  /** Optional example hint shown inside an empty field. */
+  placeholder?: string;
 };
 
 export type TextCheckinWeekday = "monday" | "tuesday" | "thursday" | "friday";
@@ -113,3 +117,44 @@ export const CHECKIN_CONFIG: Record<
     ],
   },
 };
+
+// Set Up Sunday -- Anthony's journal page, word for word. Stored in its own
+// table (private.sunday_setups.answers, keyed by these prompt keys), NOT in
+// themed_checkins: themed check-ins feed the HR participation aggregate and
+// Sunday never has. Rendered by the same CheckinPrompts component as the
+// Mon-Fri journals so every day of the week reads as one journal.
+export const SUNDAY_SETUP_CONFIG: {
+  title: string;
+  subtitle: string;
+  fields: PromptField[];
+  /** The page's closing statement, shown after the prompts and before Notes. */
+  closingLine: string;
+  /** The free-form notes field that follows the closing statement. */
+  notesField: PromptField;
+} = {
+  title: "Set Up Sunday",
+  subtitle: "Prepare with intention, then fully switch off",
+  fields: [
+    {
+      key: "plan_prep",
+      label: "What can I plan or prepare to set up a good start to Monday?",
+      type: "textarea",
+      rows: 3,
+      placeholder: "e.g. gym kit ready, meals prepped, diary checked, alarm set",
+    },
+    {
+      key: "monday_task",
+      label: "Is there one task I can do which will make Monday feel easier?",
+      type: "textarea",
+      rows: 3,
+    },
+  ],
+  closingLine: "Now, relax and enjoy your Sunday.",
+  notesField: { key: "notes", label: "Notes", type: "textarea", rows: 6 },
+};
+
+/** Every answer key Set Up Sunday stores, prompts first then notes. */
+export const SUNDAY_SETUP_FIELDS: PromptField[] = [
+  ...SUNDAY_SETUP_CONFIG.fields,
+  SUNDAY_SETUP_CONFIG.notesField,
+];
