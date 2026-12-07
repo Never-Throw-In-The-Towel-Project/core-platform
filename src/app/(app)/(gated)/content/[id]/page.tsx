@@ -6,11 +6,7 @@ import { getContentResumeState } from "@/lib/content/progress";
 import { contentAssetSignedUrl } from "@/lib/content/brain";
 import { VimeoWatch } from "@/components/content/VimeoWatch";
 import type { ContentItem } from "@/types/database";
-
-function formatDuration(seconds: number | null): string | null {
-  if (!seconds) return null;
-  return `${Math.round(seconds / 60)} min`;
-}
+import { formatDuration } from "@/lib/format/duration";
 
 /**
  * The watch/read page a Content Library row opens into. Renders the media by

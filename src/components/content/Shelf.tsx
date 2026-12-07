@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ContentCard } from "@/components/content/ContentCard";
 import { ShelfStrip } from "@/components/content/ShelfStrip";
 import type { ContentItem, ContentType } from "@/types/database";
+import { formatDuration } from "@/lib/format/duration";
 
 /**
  * A Library "shelf": an editorial row from the dark content-OS design — an
@@ -81,11 +82,6 @@ const TYPE_LABEL: Record<ContentType, string> = {
   image: "View",
   text: "Read",
 };
-
-function formatDuration(seconds: number | null): string | null {
-  if (!seconds || seconds <= 0) return null;
-  return `${Math.round(seconds / 60)} min`;
-}
 
 /**
  * The large red-bordered lead card of a shelf: the poster dimmed behind a big
