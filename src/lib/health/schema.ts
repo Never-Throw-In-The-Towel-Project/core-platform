@@ -29,6 +29,9 @@ export const SCHEMA_SENTINELS: {
   // migration isn't pushed, both fail at runtime.
   { schema: "public", table: "profiles", column: "phone", migration: "20261129150000_member_phone_numbers" },
   { schema: "public", table: "event_bookings", column: "guest_phone", migration: "20261129150000_member_phone_numbers" },
+  // Set Up Sunday writes (and Today / Momentum Monday read) answers: if this
+  // migration isn't pushed, saving Set Up Sunday fails at runtime.
+  { schema: "private", table: "sunday_setups", column: "answers", migration: "20261207100000_sunday_setup_journal" },
 ];
 
 export type SchemaSentinel = (typeof SCHEMA_SENTINELS)[number];
