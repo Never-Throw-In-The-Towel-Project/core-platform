@@ -38,6 +38,24 @@ jobs:
           NEXT_PUBLIC_SITE_URL: http://localhost:3000
           NEXT_PUBLIC_APP_ROOT_DOMAIN: neverthrowinthetowel.uk
 
+  # Fail on any known high/critical advisory in a PRODUCTION dependency. Its own
+  # job (not a step in `build`) so a newly published advisory surfaces as
+  # "audit failed" rather than looking like a broken build. Dev-only tooling is
+  # excluded here (it never ships); Dependabot (.github/dependabot.yml) keeps it
+  # current. Added after the Dec 2026 recon found next@16.2.12 carrying five
+  # critical RCE advisories unnoticed.
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=high
+
   # Dry-run every migration + seed against a throwaway local Postgres 16 and
   # assert the privacy/security invariants (RLS coverage plus the hardening
   # migrations' role/RLS/GRANT behaviour). This is the "standard step"
