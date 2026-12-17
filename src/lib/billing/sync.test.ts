@@ -3,20 +3,26 @@ import type Stripe from "stripe";
 
 vi.mock("server-only", () => ({}));
 
-// Mock the service-role admin client: record upserts, control the fallback lookup.
+// Mock the service-role admin client: record upserts, and control the two reads
+// per table — billing_customers (customer -> user fallback) and subscriptions
+// (the member's CURRENT row, for the stale-subscription guard).
+type Res<T> = Promise<{ data: T; error: { message: string } | null }>;
 const upsert = vi.fn((): Promise<{ error: { message: string } | null }> => Promise.resolve({ error: null }));
-const maybeSingle = vi.fn(
-  (): Promise<{ data: { user_id: string } | null }> => Promise.resolve({ data: null })
+const bcLookup = vi.fn((): Res<{ user_id: string } | null> => Promise.resolve({ data: null, error: null }));
+const currentSub = vi.fn(
+  (): Res<{ stripe_subscription_id: string | null } | null> => Promise.resolve({ data: null, error: null })
 );
-const fromMock = vi.fn(() => ({
+const fromMock = vi.fn((table: string) => ({
   upsert,
-  select: () => ({ eq: () => ({ maybeSingle }) }),
+  select: () => ({ eq: () => ({ maybeSingle: table === "billing_customers" ? bcLookup : currentSub }) }),
 }));
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({ from: fromMock }),
 }));
 
-const { mapSubscriptionToRow, resolveUserIdFromObjects, syncSubscriptionFromStripe } = await import("./sync");
+const { mapSubscriptionToRow, resolveUserIdFromObjects, syncSubscriptionFromStripe, isProPrice } = await import(
+  "./sync"
+);
 
 // A minimal Stripe.Subscription shaped for the fields the mapping reads.
 function fakeSub(overrides: Record<string, unknown> = {}): Stripe.Subscription {
@@ -35,6 +41,12 @@ function fakeSub(overrides: Record<string, unknown> = {}): Stripe.Subscription {
 beforeEach(() => {
   vi.clearAllMocks();
   vi.spyOn(console, "error").mockImplementation(() => {});
+  // The two configured Pro prices for this environment.
+  vi.stubEnv("STRIPE_PRICE_PRO_MONTHLY", "price_m");
+  vi.stubEnv("STRIPE_PRICE_PRO_ANNUAL", "price_y");
+  bcLookup.mockResolvedValue({ data: null, error: null });
+  currentSub.mockResolvedValue({ data: null, error: null });
+  upsert.mockResolvedValue({ error: null });
 });
 
 describe("mapSubscriptionToRow", () => {
@@ -83,6 +95,22 @@ describe("resolveUserIdFromObjects", () => {
   });
 });
 
+describe("isProPrice", () => {
+  it("accepts exactly the two configured Pro prices", () => {
+    expect(isProPrice("price_m")).toBe(true);
+    expect(isProPrice("price_y")).toBe(true);
+    expect(isProPrice("price_company_licence")).toBe(false);
+    expect(isProPrice(null)).toBe(false);
+    expect(isProPrice(undefined)).toBe(false);
+  });
+
+  it("accepts nothing when the prices aren't configured (fails closed)", () => {
+    vi.stubEnv("STRIPE_PRICE_PRO_MONTHLY", "");
+    vi.stubEnv("STRIPE_PRICE_PRO_ANNUAL", "");
+    expect(isProPrice("price_m")).toBe(false);
+  });
+});
+
 describe("syncSubscriptionFromStripe", () => {
   it("upserts billing_customers + subscriptions when the user resolves from metadata", async () => {
     const res = await syncSubscriptionFromStripe(fakeSub({ metadata: { user_id: "user-1" } }));
@@ -90,20 +118,19 @@ describe("syncSubscriptionFromStripe", () => {
     expect(fromMock).toHaveBeenCalledWith("billing_customers");
     expect(fromMock).toHaveBeenCalledWith("subscriptions");
     expect(upsert).toHaveBeenCalledTimes(2);
-    // Never looked up the mapping — metadata resolved it.
-    expect(maybeSingle).not.toHaveBeenCalled();
+    // Never looked up the customer mapping — metadata resolved it.
+    expect(bcLookup).not.toHaveBeenCalled();
   });
 
   it("falls back to the billing_customers mapping when metadata is absent", async () => {
-    maybeSingle.mockResolvedValueOnce({ data: { user_id: "mapped-user" } });
+    bcLookup.mockResolvedValueOnce({ data: { user_id: "mapped-user" }, error: null });
     const res = await syncSubscriptionFromStripe(fakeSub());
     expect(res.ok).toBe(true);
-    expect(maybeSingle).toHaveBeenCalled();
+    expect(bcLookup).toHaveBeenCalled();
     expect(upsert).toHaveBeenCalledTimes(2);
   });
 
   it("returns ok:false and logs (no upsert) when the user cannot be resolved", async () => {
-    maybeSingle.mockResolvedValueOnce({ data: null });
     const res = await syncSubscriptionFromStripe(fakeSub({ customer: "cus_unknown" }));
     expect(res.ok).toBe(false);
     expect(res.reason).toBe("no_user");
@@ -111,8 +138,97 @@ describe("syncSubscriptionFromStripe", () => {
     expect(upsert).not.toHaveBeenCalled();
   });
 
+  it("throws (→ 500 → Stripe retry) when the customer lookup FAILS, rather than dropping the event as unmappable", async () => {
+    bcLookup.mockResolvedValueOnce({ data: null, error: { message: "db timeout" } });
+    await expect(syncSubscriptionFromStripe(fakeSub())).rejects.toThrow(/db timeout/);
+    expect(upsert).not.toHaveBeenCalled();
+  });
+
   it("throws (→ webhook 500 → Stripe retry) when the DB upsert fails", async () => {
     upsert.mockResolvedValueOnce({ error: { message: "db down" } });
     await expect(syncSubscriptionFromStripe(fakeSub({ metadata: { user_id: "user-1" } }))).rejects.toThrow(/db down/);
+  });
+
+  describe("L2 — only a configured Pro price may grant Pro", () => {
+    it("does NOT grant an active subscription on an unknown price (no writes, logged, ACKed)", async () => {
+      const sub = fakeSub({
+        metadata: { user_id: "user-1" },
+        items: { data: [{ current_period_end: 1_800_000_000, price: { id: "price_something_else" } }] },
+      });
+      const res = await syncSubscriptionFromStripe(sub);
+      expect(res).toEqual({ ok: false, reason: "unknown_price" });
+      expect(upsert).not.toHaveBeenCalled();
+      expect(console.error).toHaveBeenCalled();
+    });
+
+    it("still APPLIES a cancellation on an unknown price (revoking access is always safe)", async () => {
+      const sub = fakeSub({
+        status: "canceled",
+        metadata: { user_id: "user-1" },
+        items: { data: [{ current_period_end: 1_800_000_000, price: { id: "price_something_else" } }] },
+      });
+      const res = await syncSubscriptionFromStripe(sub);
+      expect(res.ok).toBe(true);
+      expect(upsert).toHaveBeenCalledWith(expect.objectContaining({ status: "canceled" }), { onConflict: "user_id" });
+    });
+
+    it("grants the annual price too", async () => {
+      const sub = fakeSub({
+        metadata: { user_id: "user-1" },
+        items: { data: [{ current_period_end: 1_800_000_000, price: { id: "price_y" } }] },
+      });
+      expect((await syncSubscriptionFromStripe(sub)).ok).toBe(true);
+    });
+  });
+
+  describe("M1 — a dead, superseded subscription never overwrites the member's current one", () => {
+    it("ignores a terminal event for a DIFFERENT subscription than the one on file", async () => {
+      currentSub.mockResolvedValueOnce({ data: { stripe_subscription_id: "sub_current" }, error: null });
+      const old = fakeSub({ id: "sub_old", status: "canceled", metadata: { user_id: "user-1" } });
+      const res = await syncSubscriptionFromStripe(old);
+      expect(res).toEqual({ ok: true, reason: "stale_subscription" });
+      expect(upsert).not.toHaveBeenCalled();
+    });
+
+    it("ignores incomplete_expired for a different subscription the same way", async () => {
+      currentSub.mockResolvedValueOnce({ data: { stripe_subscription_id: "sub_current" }, error: null });
+      const old = fakeSub({ id: "sub_old", status: "incomplete_expired", metadata: { user_id: "user-1" } });
+      expect((await syncSubscriptionFromStripe(old)).reason).toBe("stale_subscription");
+      expect(upsert).not.toHaveBeenCalled();
+    });
+
+    it("APPLIES a live replacement subscription (a genuine new sub supersedes the old)", async () => {
+      currentSub.mockResolvedValueOnce({ data: { stripe_subscription_id: "sub_old" }, error: null });
+      const replacement = fakeSub({ id: "sub_new", status: "active", metadata: { user_id: "user-1" } });
+      const res = await syncSubscriptionFromStripe(replacement);
+      expect(res.ok).toBe(true);
+      expect(upsert).toHaveBeenCalledWith(expect.objectContaining({ stripe_subscription_id: "sub_new" }), {
+        onConflict: "user_id",
+      });
+    });
+
+    it("APPLIES the cancellation of the subscription that IS on file", async () => {
+      currentSub.mockResolvedValueOnce({ data: { stripe_subscription_id: "sub_123" }, error: null });
+      const res = await syncSubscriptionFromStripe(fakeSub({ status: "canceled", metadata: { user_id: "user-1" } }));
+      expect(res.ok).toBe(true);
+      expect(upsert).toHaveBeenCalledWith(expect.objectContaining({ status: "canceled" }), { onConflict: "user_id" });
+    });
+
+    it("converts an app-trial row (no subscription id on file) to the paid subscription", async () => {
+      currentSub.mockResolvedValueOnce({ data: { stripe_subscription_id: null }, error: null });
+      const res = await syncSubscriptionFromStripe(fakeSub({ metadata: { user_id: "user-1" } }));
+      expect(res.ok).toBe(true);
+      expect(upsert).toHaveBeenCalledWith(expect.objectContaining({ source: "stripe", status: "active" }), {
+        onConflict: "user_id",
+      });
+    });
+
+    it("throws (→ retry) if the current-row read fails, rather than risking an overwrite", async () => {
+      currentSub.mockResolvedValueOnce({ data: null, error: { message: "read failed" } });
+      await expect(syncSubscriptionFromStripe(fakeSub({ metadata: { user_id: "user-1" } }))).rejects.toThrow(
+        /read failed/
+      );
+      expect(upsert).not.toHaveBeenCalled();
+    });
   });
 });

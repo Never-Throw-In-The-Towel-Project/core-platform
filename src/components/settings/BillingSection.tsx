@@ -75,7 +75,12 @@ export async function BillingSection() {
 
   const trialing = sub?.status === "trialing" && daysLeft(sub.trial_end) > 0;
   const paid = sub?.status === "active" || (sub?.status === "canceled" && daysLeft(sub.current_period_end) > 0);
-  const pastDue = sub?.status === "past_due";
+  // A live Stripe subscription whose payment needs attention (failed renewal,
+  // incomplete first payment, unpaid, paused). The fix is in the Billing Portal;
+  // never offer "Upgrade" here, which would start a SECOND subscription
+  // (security recon M2 — the server-side guard in createCheckout also blocks it).
+  const pastDue =
+    sub?.source === "stripe" && ["past_due", "unpaid", "incomplete", "paused"].includes(sub.status as string);
   const trialUsed = Boolean(bc?.trial_started_at);
 
   return (

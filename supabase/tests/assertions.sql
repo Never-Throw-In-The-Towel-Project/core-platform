@@ -3054,5 +3054,106 @@ end
 $$;
 reset role;
 
+-- ============================================================================
+-- 38  ATOMIC APP-TRIAL GRANT (security recon L1, 20261217010000).
+--     public.start_app_trial re-checks eligibility and writes the trial + the
+--     one-trial guard in ONE transaction, and its insert can never overwrite an
+--     existing (e.g. Stripe) subscription row. service_role only.
+-- ============================================================================
+reset role;
+select set_config('request.jwt.claim.sub', '', false);
+select set_config('request.jwt.claim.role', '', false);
+
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('e8000000-0000-0000-0000-000000000001', 'trial-fresh@ent.test', '{"display_name":"t1"}'::jsonb),
+  ('e8000000-0000-0000-0000-000000000002', 'trial-paid@ent.test',  '{"display_name":"t2"}'::jsonb),
+  ('e8000000-0000-0000-0000-000000000003', 'trial-cust@ent.test',  '{"display_name":"t3"}'::jsonb);
+
+do $$
+declare
+  r text;
+  v_source text; v_status text; v_trial_end timestamptz; v_started timestamptz; v_cust text; v_subid text;
+  fresh constant uuid := 'e8000000-0000-0000-0000-000000000001';
+  paid  constant uuid := 'e8000000-0000-0000-0000-000000000002';
+  cust  constant uuid := 'e8000000-0000-0000-0000-000000000003';
+begin
+  -- Privileges: never callable by members or anon; callable by the service role.
+  if has_function_privilege('anon', 'public.start_app_trial(uuid, timestamptz)', 'execute')
+     or has_function_privilege('authenticated', 'public.start_app_trial(uuid, timestamptz)', 'execute') then
+    raise exception 'FAIL trial: start_app_trial is executable by anon/authenticated';
+  end if;
+  if not has_function_privilege('service_role', 'public.start_app_trial(uuid, timestamptz)', 'execute') then
+    raise exception 'FAIL trial: service_role cannot execute start_app_trial';
+  end if;
+
+  -- First grant: ok, writes a trialing app_trial row AND claims the guard.
+  r := public.start_app_trial(fresh, now() + interval '7 days');
+  if r <> 'ok' then raise exception 'FAIL trial: fresh grant returned %', r; end if;
+  select source, status, trial_end into v_source, v_status, v_trial_end from public.subscriptions where user_id = fresh;
+  select trial_started_at into v_started from public.billing_customers where user_id = fresh;
+  if v_source <> 'app_trial' or v_status <> 'trialing' or v_trial_end <= now() or v_started is null then
+    raise exception 'FAIL trial: fresh grant wrote source=% status=% trial_end=% started=%', v_source, v_status, v_trial_end, v_started;
+  end if;
+
+  -- One trial EVER: a second grant is refused and changes nothing.
+  r := public.start_app_trial(fresh, now() + interval '30 days');
+  if r <> 'already_used' then raise exception 'FAIL trial: second grant returned % (expected already_used)', r; end if;
+  if (select trial_end from public.subscriptions where user_id = fresh) <> v_trial_end then
+    raise exception 'FAIL trial: a refused second grant extended the trial';
+  end if;
+
+  -- NEVER overwrites a paid Stripe subscription.
+  insert into public.subscriptions (user_id, source, status, stripe_subscription_id, current_period_end)
+    values (paid, 'stripe', 'active', 'sub_paid_e8', now() + interval '25 days');
+  r := public.start_app_trial(paid, now() + interval '7 days');
+  if r <> 'already_subscribed' then raise exception 'FAIL trial: grant over a Stripe sub returned %', r; end if;
+  select source, status, stripe_subscription_id into v_source, v_status, v_subid from public.subscriptions where user_id = paid;
+  if v_source <> 'stripe' or v_status <> 'active' or v_subid <> 'sub_paid_e8' then
+    raise exception 'FAIL trial: the Stripe subscription row was modified (source=% status=% sub=%)', v_source, v_status, v_subid;
+  end if;
+  if exists (select 1 from public.billing_customers where user_id = paid and trial_started_at is not null) then
+    raise exception 'FAIL trial: a refused grant still claimed the one-trial guard';
+  end if;
+
+  -- An existing Stripe customer mapping survives the guard claim untouched.
+  insert into public.billing_customers (user_id, stripe_customer_id) values (cust, 'cus_keep_e8');
+  r := public.start_app_trial(cust, now() + interval '7 days');
+  if r <> 'ok' then raise exception 'FAIL trial: grant for a member with a customer mapping returned %', r; end if;
+  select stripe_customer_id, trial_started_at into v_cust, v_started from public.billing_customers where user_id = cust;
+  if v_cust is distinct from 'cus_keep_e8' or v_started is null then
+    raise exception 'FAIL trial: customer mapping lost or guard not set (cust=% started=%)', v_cust, v_started;
+  end if;
+
+  -- Invalid arguments are rejected (a trial that has already ended is never written).
+  begin
+    perform public.start_app_trial('e8000000-0000-0000-0000-000000000009', now() - interval '1 day');
+    raise exception 'FAIL trial: accepted a trial_end in the past';
+  exception when invalid_parameter_value then null;
+  end;
+
+  raise notice 'PASS  38  start_app_trial: service_role only; one trial ever; never overwrites a Stripe sub; keeps the customer mapping; rejects bad args';
+end
+$$;
+
+-- 38b LIVE: a signed-in member cannot grant themselves a trial over /rpc.
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('e8000000-0000-0000-0000-000000000004', 'trial-self@ent.test', '{"display_name":"t4"}'::jsonb);
+select set_config('request.jwt.claim.sub', 'e8000000-0000-0000-0000-000000000004', false);
+select set_config('request.jwt.claim.role', 'authenticated', false);
+set role authenticated;
+do $$
+begin
+  begin
+    perform public.start_app_trial('e8000000-0000-0000-0000-000000000004', now() + interval '7 days');
+    raise exception 'FAIL trial: a member granted themselves a trial via rpc';
+  exception when insufficient_privilege then null;
+  end;
+  raise notice 'PASS  38b live: a member calling start_app_trial -> permission denied';
+end
+$$;
+reset role;
+select set_config('request.jwt.claim.sub', '', false);
+select set_config('request.jwt.claim.role', '', false);
+
 \echo ''
 \echo 'ALL ASSERTIONS PASSED'

@@ -4,7 +4,12 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { verifySession, getProfile } from "@/lib/auth/dal";
 import { getStripe } from "@/lib/stripe/client";
-import { getOrCreateCustomer, getExistingCustomerId } from "@/lib/billing/checkout";
+import {
+  getOrCreateCustomer,
+  getExistingCustomerId,
+  hasLiveStripeSubscription,
+  checkoutIdempotencyKey,
+} from "@/lib/billing/checkout";
 import { startAppTrial } from "@/lib/billing/trial";
 import { proPriceId, type BillingInterval } from "@/lib/billing/plans";
 import { DIRECT_COMPANY_ID } from "@/lib/tenant/constants";
@@ -47,6 +52,15 @@ export async function createCheckout(formData: FormData): Promise<void> {
     redirect("/settings");
     return;
   }
+  // Already subscribed (or a payment is pending/failed on a live subscription)?
+  // Manage THAT subscription in the Portal; never open a second one, which would
+  // double-bill the member (security recon M2). Server-side, so a double-click,
+  // a second tab or a hand-crafted POST can't get past it.
+  if (await hasLiveStripeSubscription(session.userId)) {
+    await redirectToBillingPortal(session.userId);
+    return;
+  }
+
   const priceId = proPriceId(interval);
   const base = process.env.NEXT_PUBLIC_SITE_URL;
   if (!priceId || !base) {
@@ -55,16 +69,20 @@ export async function createCheckout(formData: FormData): Promise<void> {
   }
 
   const customerId = await getOrCreateCustomer(session.userId, session.email ?? undefined);
-  const checkout = await getStripe().checkout.sessions.create({
-    mode: "subscription",
-    customer: customerId,
-    line_items: [{ price: priceId, quantity: 1 }],
-    // Both carry the user id so the webhook maps the resulting subscription back.
-    client_reference_id: session.userId,
-    subscription_data: { metadata: { user_id: session.userId } },
-    success_url: new URL("/settings?billing=success", base).toString(),
-    cancel_url: new URL("/settings?billing=cancelled", base).toString(),
-  });
+  const checkout = await getStripe().checkout.sessions.create(
+    {
+      mode: "subscription",
+      customer: customerId,
+      line_items: [{ price: priceId, quantity: 1 }],
+      // Both carry the user id so the webhook maps the resulting subscription back.
+      client_reference_id: session.userId,
+      subscription_data: { metadata: { user_id: session.userId } },
+      success_url: new URL("/settings?billing=success", base).toString(),
+      cancel_url: new URL("/settings?billing=cancelled", base).toString(),
+    },
+    // A double-click / second tab inside the same minute reuses this session.
+    { idempotencyKey: checkoutIdempotencyKey(session.userId, interval) }
+  );
 
   if (checkout.url) {
     redirect(checkout.url);
@@ -75,8 +93,14 @@ export async function createCheckout(formData: FormData): Promise<void> {
 /** Open the Stripe Customer Portal (manage card / cancel / switch plan). */
 export async function openBillingPortal(): Promise<void> {
   const session = await verifySession();
+  await redirectToBillingPortal(session.userId);
+}
+
+/** Redirect the member to their own Billing Portal (their customer id is looked
+ *  up server-side from their session — never taken from the client). */
+async function redirectToBillingPortal(userId: string): Promise<void> {
   const base = process.env.NEXT_PUBLIC_SITE_URL;
-  const customerId = await getExistingCustomerId(session.userId);
+  const customerId = await getExistingCustomerId(userId);
   if (!customerId || !base) {
     redirect("/settings?billing=unavailable");
     return;
