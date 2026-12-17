@@ -66,9 +66,30 @@ export function resolveCompanyEntitlement(
   return "freemium";
 }
 
-/** The current user's entitlement. Staff → full; a partner-company member follows
- *  their EMPLOYER's licence (Phase 2 B2B); a Direct member follows their own
- *  subscription (Phase 1 B2C). */
+/**
+ * The complete per-member decision (pure, unit-tested): staff → full; a
+ * partner-company member follows their EMPLOYER's licence (their own personal
+ * subscription, if any, is ignored); a Direct member follows their own
+ * subscription.
+ *
+ * DATABASE MIRROR: public.has_full_access() (migration
+ * 20261217000000_entitlement_rls.sql) implements this same rule in SQL so RLS
+ * enforces the paywall even when this app code is bypassed. Both are driven by
+ * the shared case table supabase/tests/entitlement_cases.json (vitest:
+ * entitlement.parity.test.ts; SQL: the migration harness), so a change to one
+ * that isn't made to the other fails CI.
+ */
+export function resolveMemberEntitlement(
+  profile: Pick<Profile, "role" | "company_id">,
+  ownSub: Pick<Subscription, "status" | "trial_end" | "current_period_end"> | null,
+  companySub: Pick<CompanySubscription, "status" | "current_period_end" | "grace_until"> | null
+): Entitlement {
+  if (profile.role === "ntitt_admin") return "full";
+  if (profile.company_id !== DIRECT_COMPANY_ID) return resolveCompanyEntitlement(companySub);
+  return resolveEntitlement(profile, ownSub);
+}
+
+/** The current user's entitlement (see resolveMemberEntitlement for the rule). */
 export async function getEntitlement(): Promise<Entitlement> {
   const profile = await getProfile();
   if (profile.role === "ntitt_admin") return "full"; // staff — never gated
@@ -83,7 +104,7 @@ export async function getEntitlement(): Promise<Entitlement> {
       .select("status, current_period_end, grace_until")
       .eq("company_id", profile.company_id)
       .maybeSingle();
-    return resolveCompanyEntitlement((data as CompanySubscription | null) ?? null);
+    return resolveMemberEntitlement(profile, null, (data as CompanySubscription | null) ?? null);
   }
 
   // Direct (B2C) — the member's own subscription.
@@ -93,7 +114,7 @@ export async function getEntitlement(): Promise<Entitlement> {
     .select("status, trial_end, current_period_end")
     .eq("user_id", profile.id)
     .maybeSingle();
-  return resolveEntitlement(profile, (data as Subscription | null) ?? null);
+  return resolveMemberEntitlement(profile, (data as Subscription | null) ?? null, null);
 }
 
 /**

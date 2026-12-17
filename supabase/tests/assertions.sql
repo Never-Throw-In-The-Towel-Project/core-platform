@@ -377,6 +377,14 @@ update public.profiles set company_id='aaaaaaaa-0000-0000-0000-000000000001', co
 update public.profiles set company_id='bbbbbbbb-0000-0000-0000-000000000002', community_opt_in=true
   where id='b0000000-0000-0000-0000-00000000000b';
 
+-- Both fixture companies hold a complimentary licence so their members are
+-- entitled (public.has_full_access(), 20261217000000). These community/scope
+-- tests exercise scope + tenancy rules, not the paywall; the paywall has its
+-- own section (entitlement parity + gating) further down.
+insert into public.company_subscriptions (company_id, collection_method, seats, per_head_price_pence, interval, status) values
+  ('aaaaaaaa-0000-0000-0000-000000000001','invoice',10,0,'month','comp'),
+  ('bbbbbbbb-0000-0000-0000-000000000002','invoice',10,0,'month','comp');
+
 insert into public.community_posts (id, user_id, company_id, scope, body) values
   ('cc000000-0000-0000-0000-0000000000a1','a0000000-0000-0000-0000-00000000000a',
    'aaaaaaaa-0000-0000-0000-000000000001','global','global post');
@@ -2532,6 +2540,10 @@ $$;
 -- Seed one licence for Company A as the bootstrap superuser (service-role
 -- analogue). usera → hr_admin of Company A (already company A); userb → hr_admin
 -- of Company B (already company B). Company B gets NO licence, to prove isolation.
+-- Clear the comp licences the community fixture granted A and B (entitlement,
+-- 20261217000000) so this section runs against exactly its intended state.
+delete from public.company_subscriptions
+  where company_id in ('aaaaaaaa-0000-0000-0000-000000000001', 'bbbbbbbb-0000-0000-0000-000000000002');
 insert into public.company_subscriptions
   (company_id, collection_method, seats, per_head_price_pence, interval, status)
   values ('aaaaaaaa-0000-0000-0000-000000000001', 'invoice', 50, 2000, 'month', 'active');
@@ -2823,6 +2835,224 @@ $$;
 reset role;
 select set_config('request.jwt.claim.sub', '', false);
 select set_config('request.jwt.claim.role', '', false);
+
+-- ============================================================================
+-- 37  ENTITLEMENT AT THE DATABASE (security recon H1, 20261217000000).
+--     The Pro paywall is enforced by RLS via public.has_full_access(), the SQL
+--     mirror of the app's resolveMemberEntitlement. The case table
+--     supabase/tests/entitlement_cases.json (passed in by validate_migrations.sh
+--     as :entitlement_cases) is ALSO run by vitest against the TS resolver
+--     (entitlement.parity.test.ts) -- one truth table, two implementations.
+--     Each case here is a REAL member signed in as `authenticated`: we check what
+--     has_full_access() returns AND what RLS actually lets them read/write.
+-- ============================================================================
+reset role;
+select set_config('request.jwt.claim.sub', '', false);
+select set_config('request.jwt.claim.role', '', false);
+select length(set_config('test.entitlement_cases', :'entitlement_cases', false)) as entitlement_cases_bytes;
+
+-- 37a static: the function is hardened and wired into every gated policy.
+do $$
+declare
+  is_definer boolean;
+  cfg text;
+  missing text;
+begin
+  select p.prosecdef, array_to_string(p.proconfig, ',') into is_definer, cfg
+    from pg_proc p where p.oid = 'public.has_full_access()'::regprocedure;
+  if not is_definer then raise exception 'FAIL entitlement: has_full_access() is not SECURITY DEFINER'; end if;
+  if cfg is null or cfg not like '%search_path=%' then
+    raise exception 'FAIL entitlement: has_full_access() has no pinned search_path (got %)', cfg;
+  end if;
+  if has_function_privilege('anon', 'public.has_full_access()', 'execute') then
+    raise exception 'FAIL entitlement: anon can execute has_full_access()';
+  end if;
+  if not has_function_privilege('authenticated', 'public.has_full_access()', 'execute') then
+    raise exception 'FAIL entitlement: authenticated cannot execute has_full_access() (RLS would error)';
+  end if;
+
+  -- Every MEMBER policy on Pro content must call the entitlement function.
+  select string_agg(want.tbl || ' :: ' || want.pol, '; ') into missing
+  from (values
+    ('content_items',      'authenticated read published visible content'),
+    ('content_videos',     'authenticated users read content'),
+    ('challenges',         'authenticated read published challenges'),
+    ('challenge_days',     'authenticated read days of published challenges'),
+    ('notices',            'authenticated read published notices'),
+    ('daily_quotes',       'authenticated users read daily quotes'),
+    ('podcast_episodes',   'authenticated users read podcast episodes'),
+    ('community_posts',    'read visible community posts'),
+    ('community_posts',    'users create their own community posts'),
+    ('community_comments', 'read visible community comments'),
+    ('community_comments', 'users create their own community comments'),
+    ('community_likes',    'authenticated users read community likes'),
+    ('community_likes',    'users like posts as themselves'),
+    ('objects',            'authenticated users read content assets'),
+    ('objects',            'authenticated users read notice media'),
+    ('objects',            'authenticated users read notice videos')
+  ) as want(tbl, pol)
+  where not exists (
+    select 1 from pg_policies pp
+    where pp.tablename = want.tbl and pp.policyname = want.pol
+      and coalesce(pp.qual, '') || coalesce(pp.with_check, '') like '%has_full_access()%'
+  );
+  if missing is not null then
+    raise exception 'FAIL entitlement: Pro policy missing or not entitlement-gated: %', missing;
+  end if;
+  raise notice 'PASS  37a has_full_access(): SECURITY DEFINER, pinned search_path, anon cannot execute, wired into all 16 Pro policies';
+end
+$$;
+
+-- 37b fixtures: one item of every kind of Pro content. Created as the bootstrap
+-- superuser (service-role analogue), then probed as each case member below.
+insert into public.content_items (id, type, title, category, is_published) values
+  ('e7000000-0000-0000-0000-000000000001', 'text', 'Pro article', 'mental_fitness', true);
+insert into public.content_videos (vimeo_id, title, category) values
+  ('e7000000001', 'Legacy Pro video', 'mental_fitness');
+insert into public.challenges (id, title, category, length_days, is_published) values
+  ('e7000000-0000-0000-0000-000000000002', 'Pro challenge', 'mental_fitness', 1, true);
+insert into public.challenge_days (challenge_id, day_index) values
+  ('e7000000-0000-0000-0000-000000000002', 1);
+insert into public.notices (id, title, is_published) values
+  ('e7000000-0000-0000-0000-000000000003', 'Pro notice', true);
+insert into public.podcast_episodes (episode_number, title, release_date, embed_url) values
+  (9701, 'Pro podcast', current_date, 'https://example.invalid/podcast/9701');
+insert into public.community_posts (id, user_id, company_id, scope, body) values
+  ('e7000000-0000-0000-0000-000000000004', 'a0000000-0000-0000-0000-00000000000a',
+   'aaaaaaaa-0000-0000-0000-000000000001', 'global', 'Pro community post');
+insert into storage.objects (bucket_id, name) values
+  ('content-assets', 'e7/library-doc.pdf'),
+  ('notice-media',   'e7/notice-image.png'),
+  ('notice-videos',  'e7/notice-clip.mp4');
+
+-- Replicate Supabase's default table privileges for the probed objects so RLS
+-- (not a missing grant) is what decides each result.
+grant select on public.content_items, public.content_videos, public.challenges,
+  public.challenge_days, public.notices, public.daily_quotes, public.podcast_episodes,
+  public.community_posts to authenticated;
+grant insert on public.community_posts to authenticated;
+grant select on storage.objects to authenticated;
+
+-- 37c LIVE: every shared case, signed in as that member.
+do $$
+declare
+  c jsonb;
+  i int := 0;
+  uid uuid;
+  cid uuid;
+  direct constant uuid := '00000000-0000-0000-0000-000000000001';
+  want_full boolean;
+  got_full boolean;
+  n_content int; n_video int; n_chal int; n_day int; n_notice int;
+  n_quote int; n_pod int; n_post int; n_obj int;
+  wrote boolean;
+  saw text;
+  failures text := '';
+begin
+  for c in
+    select value from jsonb_array_elements(current_setting('test.entitlement_cases')::jsonb -> 'cases')
+  loop
+    i := i + 1;
+    want_full := (c ->> 'expected') = 'full';
+    uid := ('e7e70000-0000-0000-0000-' || lpad(i::text, 12, '0'))::uuid;
+
+    -- Set up the member (as superuser).
+    insert into auth.users (id, email, raw_user_meta_data)
+      values (uid, 'entitlement' || i || '@ent.test', '{"display_name":"ent"}'::jsonb);
+    if c ->> 'company' = 'partner' then
+      cid := ('e7c00000-0000-0000-0000-' || lpad(i::text, 12, '0'))::uuid;
+      insert into public.companies (id, name, slug) values (cid, 'Entitlement Co ' || i, 'entitlement-co-' || i);
+    else
+      cid := direct;
+    end if;
+    update public.profiles
+      set role = (c ->> 'role')::public.user_role, company_id = cid, community_opt_in = true
+      where id = uid;
+    if jsonb_typeof(c -> 'sub') = 'object' then
+      insert into public.subscriptions (user_id, source, status, trial_end, current_period_end)
+      values (
+        uid,
+        case when c -> 'sub' ->> 'status' = 'trialing' then 'app_trial' else 'stripe' end,
+        c -> 'sub' ->> 'status',
+        now() + ((c -> 'sub' ->> 'trial_end_days')::int * interval '1 day'),
+        now() + ((c -> 'sub' ->> 'current_period_end_days')::int * interval '1 day')
+      );
+    end if;
+    if jsonb_typeof(c -> 'company_sub') = 'object' then
+      insert into public.company_subscriptions
+        (company_id, collection_method, seats, per_head_price_pence, interval, status, current_period_end, grace_until)
+      values (
+        cid, 'invoice', 10, 0, 'month',
+        c -> 'company_sub' ->> 'status',
+        now() + ((c -> 'company_sub' ->> 'current_period_end_days')::int * interval '1 day'),
+        now() + ((c -> 'company_sub' ->> 'grace_until_days')::int * interval '1 day')
+      );
+    end if;
+
+    -- Probe AS the member.
+    perform set_config('request.jwt.claim.sub', uid::text, true);
+    perform set_config('request.jwt.claim.role', 'authenticated', true);
+    execute 'set local role authenticated';
+
+    got_full := public.has_full_access();
+    select count(*) into n_content from public.content_items where id = 'e7000000-0000-0000-0000-000000000001';
+    select count(*) into n_video   from public.content_videos where vimeo_id = 'e7000000001';
+    select count(*) into n_chal    from public.challenges where id = 'e7000000-0000-0000-0000-000000000002';
+    select count(*) into n_day     from public.challenge_days where challenge_id = 'e7000000-0000-0000-0000-000000000002';
+    select count(*) into n_notice  from public.notices where id = 'e7000000-0000-0000-0000-000000000003';
+    select count(*) into n_quote   from public.daily_quotes;
+    select count(*) into n_pod     from public.podcast_episodes where episode_number = 9701;
+    select count(*) into n_post    from public.community_posts where id = 'e7000000-0000-0000-0000-000000000004';
+    select count(*) into n_obj     from storage.objects where name like 'e7/%';
+    begin
+      insert into public.community_posts (user_id, company_id, scope, body)
+        values (uid, cid, 'company', 'entitlement probe');
+      wrote := true;
+    exception when insufficient_privilege then
+      wrote := false;
+    end;
+
+    execute 'reset role';
+    perform set_config('request.jwt.claim.sub', '', true);
+    perform set_config('request.jwt.claim.role', '', true);
+
+    saw := format('fn=%s content=%s video=%s challenge=%s day=%s notice=%s quotes=%s podcast=%s post=%s objects=%s post_write=%s',
+                  got_full, n_content, n_video, n_chal, n_day, n_notice, n_quote, n_pod, n_post, n_obj, wrote);
+    if want_full then
+      if not (got_full and n_content = 1 and n_video = 1 and n_chal = 1 and n_day = 1 and n_notice = 1
+              and n_quote >= 1 and n_pod = 1 and n_post = 1 and n_obj = 3 and wrote) then
+        failures := failures || format(E'\n  [expected FULL] %s -> %s', c ->> 'name', saw);
+      end if;
+    else
+      if got_full or n_content <> 0 or n_video <> 0 or n_chal <> 0 or n_day <> 0 or n_notice <> 0
+         or n_quote <> 0 or n_pod <> 0 or n_post <> 0 or n_obj <> 0 or wrote then
+        failures := failures || format(E'\n  [expected FREEMIUM] %s -> %s', c ->> 'name', saw);
+      end if;
+    end if;
+  end loop;
+
+  if i < 25 then raise exception 'FAIL entitlement: only % cases loaded from entitlement_cases.json', i; end if;
+  if failures <> '' then raise exception 'FAIL entitlement parity/gating:%', failures; end if;
+  raise notice 'PASS  37c live: all % shared entitlement cases -- has_full_access() and RLS agree with the TS resolver; Freemium sees no Pro content and cannot post', i;
+end
+$$;
+reset role;
+select set_config('request.jwt.claim.sub', '', false);
+select set_config('request.jwt.claim.role', '', false);
+
+-- 37d LIVE: anon cannot call the entitlement function over /rpc.
+set role anon;
+do $$
+begin
+  begin
+    perform public.has_full_access();
+    raise exception 'FAIL entitlement: anon executed has_full_access()';
+  exception when insufficient_privilege then null;
+  end;
+  raise notice 'PASS  37d live: anon calling has_full_access() -> permission denied';
+end
+$$;
+reset role;
 
 \echo ''
 \echo 'ALL ASSERTIONS PASSED'
