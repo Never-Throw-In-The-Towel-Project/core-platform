@@ -5,6 +5,7 @@ import { getContentResumeState } from "@/lib/content/progress";
 import { contentAssetSignedUrl } from "@/lib/content/brain";
 import { WatchModal } from "@/components/content/WatchModal";
 import type { ContentItem } from "@/types/database";
+import { requireFullAccess } from "@/lib/billing/entitlement";
 
 /**
  * Intercepting route: when a Library card is clicked (soft nav to /content/[id]),
@@ -15,6 +16,8 @@ import type { ContentItem } from "@/types/database";
  * renders the full page.
  */
 export default async function InterceptedWatch({ params }: { params: Promise<{ id: string }> }) {
+  // Re-check on every navigation, not just in the shared layout (security recon L6).
+  await requireFullAccess();
   const { id } = await params;
 
   let item: ContentItem | null = null;

@@ -15,6 +15,7 @@ import { evaluateBadges } from "@/lib/gamification/badges";
 import { CleanStreakEntryCard } from "@/components/habits/CleanStreakEntryCard";
 import { getMyHabitEntrySummary, type HabitEntrySummary } from "@/lib/habits/queries";
 import type { PeriodicReview, ReviewType, StepEntry, WeeklyReview } from "@/types/database";
+import { requireFullAccess } from "@/lib/billing/entitlement";
 
 const REVIEW_FIELDS: { key: keyof WeeklyReview; label: string }[] = [
   { key: "habits_to_double_down", label: "Which habits am I going to double down on?" },
@@ -82,6 +83,8 @@ function formatWeekRange(weekStartDate: string): string {
 // through over time, not just a one-time form. Read-only; only the user
 // themselves can see this page (RLS is per-user on every table read here).
 export default async function JourneyPage() {
+  // Re-check on every navigation, not just in the shared layout (security recon L6).
+  await requireFullAccess();
   const profile = await getProfile();
   const activeDayCount = await getActiveDayCount(profile.id);
 

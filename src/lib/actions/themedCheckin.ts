@@ -3,6 +3,7 @@
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { verifySession, getProfile } from "@/lib/auth/dal";
+import { UPGRADE_REQUIRED_STATE, hasFullAccess } from "@/lib/billing/entitlement";
 import { catchUpEligibleWeekdays, getMondayOfWeek, weekdayNameOrWeekend } from "@/lib/routines/dates";
 import { CHECKIN_CONFIG, type TextCheckinWeekday } from "@/lib/routines/checkinConfig";
 import { WORKOUT_WEDNESDAY_PROMPT_KEYS } from "@/lib/routines/workoutWednesdayPrompts";
@@ -33,6 +34,7 @@ export async function submitThemedCheckin(
 ): Promise<RoutineActionState> {
   const session = await verifySession();
   const profile = await getProfile();
+  if (!(await hasFullAccess())) return UPGRADE_REQUIRED_STATE;
   const now = new Date();
   const eligible = catchUpEligibleWeekdays(now, profile.timezone);
   const requested = formData.get("weekday");
@@ -138,6 +140,7 @@ export async function submitWorkoutWednesday(
 ): Promise<RoutineActionState> {
   const session = await verifySession();
   const profile = await getProfile();
+  if (!(await hasFullAccess())) return UPGRADE_REQUIRED_STATE;
   const now = new Date();
 
   // Same this-week catch-up rule as submitThemedCheckin: Wednesday is

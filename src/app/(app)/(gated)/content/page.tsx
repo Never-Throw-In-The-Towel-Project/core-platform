@@ -25,6 +25,7 @@ import type {
   ContentTopicWithCount,
   VideoCategory,
 } from "@/types/database";
+import { requireFullAccess } from "@/lib/billing/entitlement";
 
 const CATEGORIES: { value: VideoCategory; label: string }[] = [
   { value: "mental_fitness", label: "Mental Fitness" },
@@ -111,6 +112,8 @@ export default async function ContentLibraryPage({
     page?: string;
   }>;
 }) {
+  // Re-check on every navigation, not just in the shared layout (security recon L6).
+  await requireFullAccess();
   const { q, category, topic: topicParam, stage: stageParam, filter: filterParam, page: pageParam } =
     await searchParams;
   const filter = FILTERS.find((f) => f === filterParam);

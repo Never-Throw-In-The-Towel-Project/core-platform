@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getActiveStaffChallenge, type StaffChallengeView } from "@/lib/steps/challengeQueries";
 import { todayISODate } from "@/lib/routines/dates";
 import { ChallengeView } from "@/components/challenge/ChallengeView";
+import { requireFullAccess } from "@/lib/billing/entitlement";
 
 /**
  * The company step challenge screen (brief §2). Shows the member's company's
@@ -12,6 +13,8 @@ import { ChallengeView } from "@/components/challenge/ChallengeView";
  * active challenge, renders a gentle empty state rather than crashing.
  */
 export default async function ChallengePage() {
+  // Re-check on every navigation, not just in the shared layout (security recon L6).
+  await requireFullAccess();
   const profile = await getProfile();
 
   let view: StaffChallengeView | null = null;

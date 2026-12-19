@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getProfile } from "@/lib/auth/dal";
 import { listChallengesWithProgress } from "@/lib/challenges/queries";
 import type { ChallengeWithProgress, VideoCategory } from "@/types/database";
+import { requireFullAccess } from "@/lib/billing/entitlement";
 
 const CATEGORY_LABEL: Record<VideoCategory, string> = {
   mental_fitness: "Mental Fitness",
@@ -19,6 +20,8 @@ const CATEGORY_LABEL: Record<VideoCategory, string> = {
  * "no day numbers" note), so nothing here can read as being behind.
  */
 export default async function ChallengesPage() {
+  // Re-check on every navigation, not just in the shared layout (security recon L6).
+  await requireFullAccess();
   const profile = await getProfile();
 
   // Degrade to an empty list on a transient client/env failure, the same

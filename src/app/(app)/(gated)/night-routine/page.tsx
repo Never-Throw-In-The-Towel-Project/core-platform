@@ -6,12 +6,15 @@ import { getRecentSteps } from "@/lib/steps/queries";
 import { todayISODate } from "@/lib/routines/dates";
 import { toNightInitial, type NightInitial } from "@/lib/routines/checkinPrefill";
 import { NightRoutineForm } from "@/components/routines/NightRoutineForm";
+import { requireFullAccess } from "@/lib/billing/entitlement";
 
 // What the Rail's "Start night routine" card opens into (see
 // src/app/(app)/home/page.tsx). Ink-dark background -- per the design
 // reference, this is deliberately the one dark screen in the product, so
 // the switch to evening is felt rather than announced.
 export default async function NightRoutinePage() {
+  // Re-check on every navigation, not just in the shared layout (security recon L6).
+  await requireFullAccess();
   const profile = await getProfile();
   const activeDayCount = await getActiveDayCount(profile.id);
 

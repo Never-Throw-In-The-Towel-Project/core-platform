@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { verifySession, getProfile } from "@/lib/auth/dal";
+import { UPGRADE_REQUIRED_STATE, hasFullAccess } from "@/lib/billing/entitlement";
 import { uploadCommunityImage } from "@/lib/community/imageUpload";
 import { badgeLabel } from "@/lib/gamification/badges";
 import { isIdentityPreference } from "@/lib/identity/preference";
@@ -38,6 +39,7 @@ export async function submitCommunityPost(
 ): Promise<RoutineActionState> {
   const session = await verifySession();
   const profile = await getProfile();
+  if (!(await hasFullAccess())) return UPGRADE_REQUIRED_STATE;
 
   if (!profile.community_opt_in) {
     return { status: "error", message: "Please accept the community guidelines first." };
@@ -114,6 +116,7 @@ export async function shareBadgeAction(
 ): Promise<RoutineActionState> {
   await verifySession();
   const profile = await getProfile();
+  if (!(await hasFullAccess())) return UPGRADE_REQUIRED_STATE;
 
   if (!profile.community_opt_in) {
     return { status: "error", message: "Join the community first, then you can share a badge." };
@@ -187,6 +190,7 @@ export async function submitCommunityComment(
 ): Promise<RoutineActionState> {
   const session = await verifySession();
   const profile = await getProfile();
+  if (!(await hasFullAccess())) return UPGRADE_REQUIRED_STATE;
 
   if (!profile.community_opt_in) {
     return { status: "error", message: "Please accept the community guidelines first." };
@@ -271,6 +275,7 @@ export async function submitCommunityComment(
  */
 export async function toggleCommunityLike(postId: string): Promise<{ liked: boolean }> {
   const session = await verifySession();
+  if (!(await hasFullAccess())) return { liked: false };
 
   // Wrapped in try/catch: createClient() throws synchronously if the
   // URL/key are missing or malformed -- same gap already closed elsewhere.
@@ -307,6 +312,7 @@ export async function reportCommunityPost(
   formData: FormData
 ): Promise<RoutineActionState> {
   const session = await verifySession();
+  if (!(await hasFullAccess())) return UPGRADE_REQUIRED_STATE;
 
   const parsed = ReportSchema.safeParse({
     postId: formData.get("postId"),
@@ -348,6 +354,7 @@ export async function reportCommunityPost(
 /** "Community guidelines displayed on first visit" -- accepting sets the flag that unlocks posting. */
 export async function acceptCommunityGuidelines(): Promise<{ ok: boolean }> {
   const session = await verifySession();
+  if (!(await hasFullAccess())) return { ok: false };
 
   // Wrapped in try/catch: createClient() throws synchronously if the
   // URL/key are missing or malformed -- same gap already closed elsewhere.
@@ -399,6 +406,7 @@ export async function updatePodcastGuestOptIn(
   formData: FormData
 ): Promise<RoutineActionState> {
   const session = await verifySession();
+  if (!(await hasFullAccess())) return UPGRADE_REQUIRED_STATE;
   const parsed = PodcastOptInSchema.safeParse({
     optIn: formData.get("optIn"),
     anonymityPreference: formData.get("anonymityPreference") || undefined,

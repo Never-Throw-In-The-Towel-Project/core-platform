@@ -7,6 +7,7 @@ import { contentAssetSignedUrl } from "@/lib/content/brain";
 import { VimeoWatch } from "@/components/content/VimeoWatch";
 import type { ContentItem } from "@/types/database";
 import { formatDuration } from "@/lib/format/duration";
+import { requireFullAccess } from "@/lib/billing/entitlement";
 
 /**
  * The watch/read page a Content Library row opens into. Renders the media by
@@ -16,6 +17,8 @@ import { formatDuration } from "@/lib/format/duration";
  * RLS policy -- an item the viewer isn't entitled to see simply isn't found.
  */
 export default async function ContentItemPage({ params }: { params: Promise<{ id: string }> }) {
+  // Re-check on every navigation, not just in the shared layout (security recon L6).
+  await requireFullAccess();
   const { id } = await params;
 
   // Wrapped in try/catch: createClient() throws synchronously if the URL/key

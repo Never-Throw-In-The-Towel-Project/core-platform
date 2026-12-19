@@ -3,6 +3,7 @@
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { verifySession, getProfile } from "@/lib/auth/dal";
+import { UPGRADE_REQUIRED_STATE, hasFullAccess } from "@/lib/billing/entitlement";
 import { getNextMonday, weekdayNameOrWeekend } from "@/lib/routines/dates";
 import { type RoutineActionState } from "./routineState";
 
@@ -17,6 +18,7 @@ export async function submitSundaySetup(
 ): Promise<RoutineActionState> {
   const session = await verifySession();
   const profile = await getProfile();
+  if (!(await hasFullAccess())) return UPGRADE_REQUIRED_STATE;
 
   // Server derives "today" itself rather than trusting the client, same
   // pattern as the themed check-in lock -- Set Up Sunday only writes on an

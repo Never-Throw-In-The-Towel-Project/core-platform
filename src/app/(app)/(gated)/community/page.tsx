@@ -1,6 +1,7 @@
 import { getProfile } from "@/lib/auth/dal";
 import { CommunityFeedView } from "@/components/community/CommunityFeedView";
 import { parseFeedSort } from "@/lib/community/sort";
+import { requireFullAccess } from "@/lib/billing/entitlement";
 
 /**
  * Main feed -- NTITT-wide (scope='global'), the primary community space per
@@ -12,6 +13,8 @@ export default async function CommunityPage({
 }: {
   searchParams: Promise<{ sort?: string }>;
 }) {
+  // Re-check on every navigation, not just in the shared layout (security recon L6).
+  await requireFullAccess();
   const profile = await getProfile();
   const { sort } = await searchParams;
 
