@@ -288,6 +288,15 @@ second horizon — near-term, independent of the strategic build.
    role-trust fix and the report dedup constraint. Made reproducible as
    `supabase/tests/validate_migrations.sh` (stub + assertions), so future
    schema changes get the same guard. _Effort: S._
+3. **Supabase Auth password policy (security recon L7, Phase 0 item 0.3)** —
+   _backlog, deferred by decision on 2026-12-19._ In the Supabase Dashboard →
+   Authentication: minimum password length **10**, require **letters and
+   digits**, turn on **leaked-password protection** (also a Supabase security
+   advisor WARN) and **secure password change**. It's a Dashboard setting
+   because `config.toml` auth settings aren't pushed to production; mirror it
+   in `config.toml` for local parity. Must be done before the Go-Live Gate,
+   which requires no WARN-level security advisor findings. _Effort: S
+   (settings only)._
 
 ## Priority 2 — Sellability & core-loop completeness
 

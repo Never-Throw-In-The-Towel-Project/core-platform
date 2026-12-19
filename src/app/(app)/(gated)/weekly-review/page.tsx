@@ -6,6 +6,7 @@ import { getMondayOfWeek, weekdayNameOrWeekend } from "@/lib/routines/dates";
 import { toWeeklyReviewInitial, type WeeklyReviewInitial } from "@/lib/routines/checkinPrefill";
 import { toWeekMorningRecap, type MorningRecapItem } from "@/lib/routines/morningRecap";
 import { WeeklyReviewForm } from "@/components/routines/WeeklyReviewForm";
+import { requireFullAccess } from "@/lib/billing/entitlement";
 
 /** The ISO date `days` after a YYYY-MM-DD civil date (UTC-anchored, like the rest
  *  of the date math in lib/routines/dates.ts). */
@@ -19,6 +20,8 @@ function addDaysISO(iso: string, days: number): string {
 // onwards through the weekend" -- a separate page from Feel Good Friday,
 // not a replacement for it.
 export default async function WeeklyReviewPage() {
+  // Re-check on every navigation, not just in the shared layout (security recon L6).
+  await requireFullAccess();
   const profile = await getProfile();
   const now = new Date();
   const weekday = weekdayNameOrWeekend(now, profile.timezone);

@@ -5,6 +5,7 @@ import { listMyRoutines } from "@/lib/routines/userRoutines";
 import { RoutineComposer } from "@/components/routines/RoutineComposer";
 import { RoutineRow } from "@/components/routines/RoutineRow";
 import type { UserRoutine } from "@/types/database";
+import { requireFullAccess } from "@/lib/billing/entitlement";
 
 export const metadata = { title: "My routines" };
 
@@ -15,6 +16,8 @@ export const metadata = { title: "My routines" };
  * off each day from the Today board. No employer or admin ever sees this.
  */
 export default async function RoutinesPage() {
+  // Re-check on every navigation, not just in the shared layout (security recon L6).
+  await requireFullAccess();
   const profile = await getProfile();
 
   let routines: UserRoutine[] = [];

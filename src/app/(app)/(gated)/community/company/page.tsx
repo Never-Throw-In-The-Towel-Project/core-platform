@@ -3,6 +3,7 @@ import { getProfile } from "@/lib/auth/dal";
 import { CommunityFeedView } from "@/components/community/CommunityFeedView";
 import { parseFeedSort } from "@/lib/community/sort";
 import { isCompanyOrgMember } from "@/lib/community/membership";
+import { requireFullAccess } from "@/lib/billing/entitlement";
 
 /**
  * "An optional company-specific space as well... so KP Snacks staff can
@@ -15,6 +16,8 @@ export default async function CompanySpacePage({
 }: {
   searchParams: Promise<{ sort?: string }>;
 }) {
+  // Re-check on every navigation, not just in the shared layout (security recon L6).
+  await requireFullAccess();
   const profile = await getProfile();
 
   // Only real company-org members have a company space -- the tab is hidden for

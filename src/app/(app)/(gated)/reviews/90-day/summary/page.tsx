@@ -6,6 +6,7 @@ import { getRecentSteps } from "@/lib/steps/queries";
 import { stepsStatForRange, addDaysIso } from "@/lib/steps/reviewStats";
 import { PrintButton } from "@/components/PrintButton";
 import type { PeriodicReview } from "@/types/database";
+import { requireFullAccess } from "@/lib/billing/entitlement";
 
 /**
  * "User can download or share their 90 day summary (PDF export option)."
@@ -16,6 +17,8 @@ import type { PeriodicReview } from "@/types/database";
  * be generated/emailed without the user present.
  */
 export default async function NinetyDaySummaryPage() {
+  // Re-check on every navigation, not just in the shared layout (security recon L6).
+  await requireFullAccess();
   const profile = await getProfile();
 
   // Wrapped in try/catch: createClient() throws synchronously if the

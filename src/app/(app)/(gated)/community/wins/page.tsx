@@ -7,6 +7,7 @@ import { WinTile } from "@/components/community/WinTile";
 import { WinsComposerTile } from "@/components/community/WinsComposerTile";
 import { WinsScoreboard } from "@/components/community/WinsScoreboard";
 import { getMondayOfWeek, getNextMonday } from "@/lib/routines/dates";
+import { requireFullAccess } from "@/lib/billing/entitlement";
 
 /**
  * "A dedicated Wins Board -- users share their weekly or daily wins here.
@@ -27,6 +28,8 @@ import { getMondayOfWeek, getNextMonday } from "@/lib/routines/dates";
  * question needing to be settled first.
  */
 export default async function WinsBoardPage() {
+  // Re-check on every navigation, not just in the shared layout (security recon L6).
+  await requireFullAccess();
   const profile = await getProfile();
 
   if (!profile.community_opt_in) {

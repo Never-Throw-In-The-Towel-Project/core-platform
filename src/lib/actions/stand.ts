@@ -1,6 +1,7 @@
 "use server";
 
 import { verifySession, getProfile } from "@/lib/auth/dal";
+import { hasFullAccess } from "@/lib/billing/entitlement";
 import { createClient } from "@/lib/supabase/server";
 import { todayISODate } from "@/lib/routines/dates";
 import { STAND_FUNDAMENTAL_KEYS, type StandFundamentalKey } from "@/lib/routines/standConfig";
@@ -23,6 +24,7 @@ export async function setStandFundamental(
 
   const session = await verifySession();
   const profile = await getProfile();
+  if (!(await hasFullAccess())) return { ok: false };
   const entryDate = todayISODate(new Date(), profile.timezone);
 
   // createClient() throws synchronously on a missing/malformed URL/key -- same

@@ -6,6 +6,7 @@ import { getRecentSteps } from "@/lib/steps/queries";
 import { stepsStatForRange } from "@/lib/steps/reviewStats";
 import { PrintButton } from "@/components/PrintButton";
 import type { PeriodicReview } from "@/types/database";
+import { requireFullAccess } from "@/lib/billing/entitlement";
 
 /**
  * The read-only "read it back" view My Journey's milestones card links to once
@@ -15,6 +16,8 @@ import type { PeriodicReview } from "@/types/database";
  * self-assessment against the 30-day baseline.
  */
 export default async function SixtyDaySummaryPage() {
+  // Re-check on every navigation, not just in the shared layout (security recon L6).
+  await requireFullAccess();
   const profile = await getProfile();
 
   // Wrapped in try/catch: createClient() throws synchronously if the

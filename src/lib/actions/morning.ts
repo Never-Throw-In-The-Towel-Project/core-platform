@@ -3,6 +3,7 @@
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { verifySession, getProfile } from "@/lib/auth/dal";
+import { UPGRADE_REQUIRED_STATE, hasFullAccess } from "@/lib/billing/entitlement";
 import { todayISODate } from "@/lib/routines/dates";
 import { type RoutineActionState } from "./routineState";
 
@@ -21,6 +22,7 @@ export async function submitMorningEntry(
 ): Promise<RoutineActionState> {
   const session = await verifySession();
   const profile = await getProfile();
+  if (!(await hasFullAccess())) return UPGRADE_REQUIRED_STATE;
 
   const parsed = MorningEntrySchema.safeParse({
     sleepScore: formData.get("sleepScore"),

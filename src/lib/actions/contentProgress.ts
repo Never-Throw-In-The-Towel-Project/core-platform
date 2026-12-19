@@ -1,6 +1,7 @@
 "use server";
 
 import { createClient } from "@/lib/supabase/server";
+import { hasFullAccess } from "@/lib/billing/entitlement";
 import { normalizeProgressInput, type RawProgressInput } from "@/lib/content/progressInput";
 
 /**
@@ -37,6 +38,9 @@ export async function recordContentProgress(input: RawProgressInput): Promise<{ 
       data: { user },
     } = await supabase.auth.getUser();
     if (!user) return { ok: false };
+    // Pro-only (security recon H1 part B). Checked only once a user is confirmed,
+    // so getEntitlement()'s profile lookup has a session and never redirects.
+    if (!(await hasFullAccess())) return { ok: false };
 
     const { error } = await supabase.from("content_progress").upsert(
       {
