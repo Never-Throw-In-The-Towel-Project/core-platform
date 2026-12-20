@@ -5,8 +5,11 @@ import { createClient } from "@/lib/supabase/server";
 import { getNextMonday, weekdayNameOrWeekend } from "@/lib/routines/dates";
 import { toSundaySetupInitial, type SundaySetupInitial } from "@/lib/routines/checkinPrefill";
 import { SundaySetupForm } from "@/components/routines/SundaySetupForm";
+import { requireFullAccess } from "@/lib/billing/entitlement";
 
 export default async function SundaySetupPage() {
+  // Re-check on every navigation, not just in the shared layout (security recon L6).
+  await requireFullAccess();
   const profile = await getProfile();
   if (weekdayNameOrWeekend(new Date(), profile.timezone) !== "sunday") {
     redirect("/home");

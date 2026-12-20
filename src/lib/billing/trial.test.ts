@@ -2,94 +2,70 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 
 vi.mock("server-only", () => ({}));
 
-const bcMaybeSingle = vi.fn((): Promise<{ data: { trial_started_at: string | null } | null }> =>
-  Promise.resolve({ data: null })
+// startAppTrial delegates the eligibility re-check + both writes to ONE atomic
+// database function (public.start_app_trial). The function's own behaviour —
+// one trial ever, never overwriting a Stripe row, the race — is proven live in
+// the migration harness (supabase/tests/assertions.sql, section 38). Here we
+// test the TS side: who may call it, what it sends, and how results map.
+const rpc = vi.fn(
+  (): Promise<{ data: string | null; error: { message: string } | null }> => Promise.resolve({ data: "ok", error: null })
 );
-const subMaybeSingle = vi.fn((): Promise<{ data: { source: string; status: string } | null }> =>
-  Promise.resolve({ data: null })
-);
-const upsert = vi.fn((): Promise<{ error: { message: string } | null }> => Promise.resolve({ error: null }));
-
-const fromMock = vi.fn((table: string) => ({
-  select: () => ({ eq: () => ({ maybeSingle: table === "billing_customers" ? bcMaybeSingle : subMaybeSingle }) }),
-  upsert,
-}));
-vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({ from: fromMock }) }));
+vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({ rpc }) }));
 
 const { DIRECT_COMPANY_ID } = await import("@/lib/tenant/constants");
+const { TRIAL_DAYS } = await import("./plans");
 const { startAppTrial } = await import("./trial");
 
 const direct = { userId: "u1", companyId: DIRECT_COMPANY_ID, role: "employee" };
 
 beforeEach(() => {
   vi.clearAllMocks();
-  bcMaybeSingle.mockResolvedValue({ data: null });
-  subMaybeSingle.mockResolvedValue({ data: null });
-  upsert.mockResolvedValue({ error: null });
+  rpc.mockResolvedValue({ data: "ok", error: null });
 });
 
 describe("startAppTrial", () => {
   it("refuses a non-Direct member (partner employee) — they already have full access", async () => {
     const res = await startAppTrial({ userId: "u1", companyId: "partner-co", role: "employee" });
     expect(res).toEqual({ ok: false, reason: "not_eligible" });
-    expect(upsert).not.toHaveBeenCalled();
+    expect(rpc).not.toHaveBeenCalled();
   });
 
   it("refuses a non-employee role (e.g. ntitt_admin)", async () => {
     const res = await startAppTrial({ userId: "u1", companyId: DIRECT_COMPANY_ID, role: "ntitt_admin" });
     expect(res).toEqual({ ok: false, reason: "not_eligible" });
+    expect(rpc).not.toHaveBeenCalled();
   });
 
-  it("refuses a second trial once trial_started_at is set (one-trial guard)", async () => {
-    bcMaybeSingle.mockResolvedValue({ data: { trial_started_at: "2026-01-01T00:00:00Z" } });
-    const res = await startAppTrial(direct);
-    expect(res).toEqual({ ok: false, reason: "already_used" });
-    expect(upsert).not.toHaveBeenCalled();
-  });
-
-  it("refuses when the user already has a Stripe subscription", async () => {
-    subMaybeSingle.mockResolvedValue({ data: { source: "stripe", status: "active" } });
-    const res = await startAppTrial(direct);
-    expect(res).toEqual({ ok: false, reason: "already_subscribed" });
-    expect(upsert).not.toHaveBeenCalled();
-  });
-
-  it("grants a fresh trial: writes a trialing subscription row, then sets trial_started_at", async () => {
+  it("grants a fresh trial through the atomic function, ending TRIAL_DAYS from now", async () => {
+    const before = Date.now();
     const res = await startAppTrial(direct);
     expect(res).toEqual({ ok: true });
-    expect(fromMock).toHaveBeenCalledWith("billing_customers");
-    expect(fromMock).toHaveBeenCalledWith("subscriptions");
-    expect(upsert).toHaveBeenCalledTimes(2);
-    // Trial row is written FIRST (fail-safe ordering), the one-trial guard second.
-    const subRow = (upsert.mock.calls as unknown[][])[0][0] as Record<string, unknown>;
-    expect(subRow).toMatchObject({ user_id: "u1", source: "app_trial", status: "trialing", tier: "pro" });
-    expect(typeof subRow.trial_end).toBe("string");
-    const bcRow = (upsert.mock.calls as unknown[][])[1][0] as Record<string, unknown>;
-    expect(typeof bcRow.trial_started_at).toBe("string");
+    expect(rpc).toHaveBeenCalledTimes(1);
+    const [fn, args] = rpc.mock.calls[0] as unknown as [string, { p_user_id: string; p_trial_end: string }];
+    expect(fn).toBe("start_app_trial");
+    expect(args.p_user_id).toBe("u1");
+    const endMs = Date.parse(args.p_trial_end);
+    const expected = before + TRIAL_DAYS * 86_400_000;
+    expect(Math.abs(endMs - expected)).toBeLessThan(5_000);
   });
 
-  it("refuses a second trial when an app-trial subscription already exists (enforced even if the guard was lost)", async () => {
-    // billing_customers guard NOT set, but an app_trial sub exists — the exact
-    // partial-failure state the fail-safe ordering can leave behind.
-    subMaybeSingle.mockResolvedValue({ data: { source: "app_trial", status: "trialing" } });
-    const res = await startAppTrial(direct);
-    expect(res).toEqual({ ok: false, reason: "already_used" });
-    expect(upsert).not.toHaveBeenCalled();
+  it("maps already_used (one trial ever) to a refusal", async () => {
+    rpc.mockResolvedValueOnce({ data: "already_used", error: null });
+    expect(await startAppTrial(direct)).toEqual({ ok: false, reason: "already_used" });
   });
 
-  it("returns error (no throw) when a DB write fails", async () => {
-    upsert.mockResolvedValueOnce({ error: { message: "db down" } });
-    const res = await startAppTrial(direct);
-    expect(res).toEqual({ ok: false, reason: "error" });
+  it("maps already_subscribed (a Stripe subscription exists or won the race) to a refusal", async () => {
+    rpc.mockResolvedValueOnce({ data: "already_subscribed", error: null });
+    expect(await startAppTrial(direct)).toEqual({ ok: false, reason: "already_subscribed" });
   });
 
-  it("writes the trial row BEFORE the one-trial guard, so a guard-write failure never bars the user with no trial", async () => {
-    // Subscription upsert (first) succeeds; billing_customers guard upsert (second) fails.
-    upsert.mockResolvedValueOnce({ error: null }).mockResolvedValueOnce({ error: { message: "db down" } });
-    const res = await startAppTrial(direct);
-    expect(res).toEqual({ ok: false, reason: "error" });
-    // The trial row WAS the first write; only the guard failed → no permanent lockout.
-    const firstUpsert = (upsert.mock.calls as unknown[][])[0][0] as Record<string, unknown>;
-    expect(firstUpsert).toMatchObject({ source: "app_trial", status: "trialing" });
+  it("returns error (no throw) when the database call fails", async () => {
+    rpc.mockResolvedValueOnce({ data: null, error: { message: "db down" } });
+    expect(await startAppTrial(direct)).toEqual({ ok: false, reason: "error" });
+  });
+
+  it("treats an unexpected result as an error, never as a grant", async () => {
+    rpc.mockResolvedValueOnce({ data: "something_new", error: null });
+    expect(await startAppTrial(direct)).toEqual({ ok: false, reason: "error" });
   });
 });

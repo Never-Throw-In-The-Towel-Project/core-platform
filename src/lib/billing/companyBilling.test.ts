@@ -272,4 +272,20 @@ describe("createCardCheckout", () => {
       stripe_customer_id: "cus_new",
     });
   });
+
+  it("returns ok:false and creates NO Checkout session when the licence write fails (L9)", async () => {
+    const liveLic = { status: "active", stripe_customer_id: "cus_co1", current_period_end: null, grace_until: null };
+    maybeSingle.mockResolvedValueOnce({ data: liveLic }); // getCompanyLicence (existing)
+    maybeSingle.mockResolvedValueOnce({ data: liveLic }); // ensureCompanyCustomer
+    upsert.mockResolvedValueOnce({ error: { message: "db down" } });
+    const sessionsCreate = vi.fn().mockResolvedValue({ url: "https://checkout.test/z" });
+    vi.mocked(getStripe).mockReturnValue({
+      prices: { create: vi.fn().mockResolvedValue({ id: "price_x" }) },
+      checkout: { sessions: { create: sessionsCreate } },
+    } as unknown as Stripe);
+
+    const res = await createCardCheckout({ companyId: "co-1", ...baseInput });
+    expect(res).toEqual({ ok: false, error: "db down" });
+    expect(sessionsCreate).not.toHaveBeenCalled();
+  });
 });

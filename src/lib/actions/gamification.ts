@@ -3,6 +3,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { verifySession } from "@/lib/auth/dal";
+import { hasFullAccess } from "@/lib/billing/entitlement";
 import { gatherEngagement, badgeStatsFrom } from "@/lib/gamification/todayStats";
 import { evaluateBadges, newlyEarnedKeys, badgeLabel } from "@/lib/gamification/badges";
 import { getEarnedBadges } from "@/lib/gamification/earnedBadges";
@@ -29,6 +30,9 @@ export interface SyncBadgesResult {
 export async function syncEarnedBadgesAction(): Promise<SyncBadgesResult> {
   try {
     const session = await verifySession();
+    // Pro-only (security recon H1 part B): badges are a Pro feature, and this
+    // write runs service-role, so the entitlement check must happen here.
+    if (!(await hasFullAccess())) return { newlyEarned: [] };
     const eng = await gatherEngagement(session.userId);
     const badges = evaluateBadges(badgeStatsFrom(eng));
 

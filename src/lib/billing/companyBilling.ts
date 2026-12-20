@@ -242,6 +242,21 @@ async function resolveCompanyId(sub: Stripe.Subscription): Promise<string | null
   return (data?.company_id as string | undefined) ?? null;
 }
 
+/** Whether a Stripe customer belongs to a partner company's licence (used by
+ *  the webhook to route a subscription that lacks metadata.company_id). */
+export async function isCompanyStripeCustomer(customerId: string): Promise<boolean> {
+  const admin = createAdminClient();
+  const { data, error } = await admin
+    .from("company_subscriptions")
+    .select("company_id")
+    .eq("stripe_customer_id", customerId)
+    .maybeSingle();
+  // A lookup failure must not silently misroute a company licence onto the B2C
+  // path: throw so the webhook returns 500 and Stripe retries.
+  if (error) throw new Error(`company customer lookup failed: ${error.message}`);
+  return Boolean(data);
+}
+
 /**
  * Sync a Stripe company Subscription into our row — the webhook's company path.
  * Updates ONLY the Stripe-derived columns, preserving the terms set at activation.
@@ -395,7 +410,7 @@ export async function createCardCheckout(
   const priceId = await createCompanyPrice(input.companyName, input.perHeadPricePence, input.interval);
 
   const admin = createAdminClient();
-  await admin.from("company_subscriptions").upsert(
+  const { error: upsertErr } = await admin.from("company_subscriptions").upsert(
     {
       company_id: input.companyId,
       collection_method: "card",
@@ -410,6 +425,9 @@ export async function createCardCheckout(
     },
     { onConflict: "company_id" }
   );
+  // Never send HQ a Checkout link whose terms we failed to record (security
+  // recon L9): the webhook would then activate a licence with no matching row.
+  if (upsertErr) return { ok: false, error: upsertErr.message };
 
   const session = await getStripe().checkout.sessions.create({
     mode: "subscription",

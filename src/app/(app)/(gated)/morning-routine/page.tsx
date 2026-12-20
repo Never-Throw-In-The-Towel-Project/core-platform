@@ -5,12 +5,15 @@ import { createClient } from "@/lib/supabase/server";
 import { todayISODate } from "@/lib/routines/dates";
 import { toMorningInitial, type MorningInitial } from "@/lib/routines/checkinPrefill";
 import { MorningRoutineForm } from "@/components/routines/MorningRoutineForm";
+import { requireFullAccess } from "@/lib/billing/entitlement";
 
 // What the Rail's "Start morning routine" card opens into (see
 // src/app/(app)/home/page.tsx) -- a dedicated screen rather than the form
 // rendering inline on /home, matching the design reference's "Rail" pattern
 // of one focal thing at a time.
 export default async function MorningRoutinePage() {
+  // Re-check on every navigation, not just in the shared layout (security recon L6).
+  await requireFullAccess();
   const profile = await getProfile();
   const activeDayCount = await getActiveDayCount(profile.id);
 

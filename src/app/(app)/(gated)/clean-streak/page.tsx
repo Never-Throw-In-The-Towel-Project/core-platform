@@ -11,6 +11,7 @@ import { HabitCalendar } from "@/components/habits/HabitCalendar";
 import { ChallengeControls } from "@/components/habits/ChallengeControls";
 import { ShareWinComposer } from "@/components/habits/ShareWinComposer";
 import type { HabitChallenge, HabitCheckIn } from "@/types/database";
+import { requireFullAccess } from "@/lib/billing/entitlement";
 
 export const metadata = { title: "Clean streak" };
 
@@ -28,6 +29,8 @@ function longDate(iso: string): string {
 // caller). Non-punitive throughout -- progress is the COUNT of clean days, a slip
 // is a dated note that never subtracts. No employer or admin ever sees this page.
 export default async function CleanStreakPage() {
+  // Re-check on every navigation, not just in the shared layout (security recon L6).
+  await requireFullAccess();
   const profile = await getProfile();
   const todayIso = todayISODate(new Date(), profile.timezone);
 

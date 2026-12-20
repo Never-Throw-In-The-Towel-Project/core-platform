@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { verifySession, getProfile } from "@/lib/auth/dal";
+import { UPGRADE_REQUIRED_STATE, hasFullAccess } from "@/lib/billing/entitlement";
 import { todayISODate } from "@/lib/routines/dates";
 import { type RoutineActionState } from "./routineState";
 
@@ -34,6 +35,7 @@ export async function createHabitChallengeAction(
 ): Promise<RoutineActionState> {
   const session = await verifySession();
   const profile = await getProfile();
+  if (!(await hasFullAccess())) return UPGRADE_REQUIRED_STATE;
 
   const parsed = CreateSchema.safeParse({
     habitLabel: formData.get("habitLabel"),
@@ -73,6 +75,7 @@ export async function extendHabitChallengeAction(
   formData: FormData
 ): Promise<RoutineActionState> {
   await verifySession();
+  if (!(await hasFullAccess())) return UPGRADE_REQUIRED_STATE;
   const parsed = ExtendSchema.safeParse({ id: formData.get("id"), targetDays: formData.get("targetDays") });
   if (!parsed.success) return { status: "error", message: "Pick a new length between 1 and 366 days." };
 
@@ -119,6 +122,7 @@ export async function markHabitDayAction(
 ): Promise<RoutineActionState> {
   const session = await verifySession();
   const profile = await getProfile();
+  if (!(await hasFullAccess())) return UPGRADE_REQUIRED_STATE;
 
   const parsed = MarkSchema.safeParse({
     challengeId: formData.get("challengeId"),
@@ -222,6 +226,7 @@ export async function setHabitStatusAction(
   formData: FormData
 ): Promise<RoutineActionState> {
   await verifySession();
+  if (!(await hasFullAccess())) return UPGRADE_REQUIRED_STATE;
   const parsed = StatusSchema.safeParse({ id: formData.get("id"), status: formData.get("status") });
   if (!parsed.success) return { status: "error", message: "Couldn’t update that challenge." };
 

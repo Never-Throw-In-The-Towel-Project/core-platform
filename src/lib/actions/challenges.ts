@@ -4,6 +4,7 @@ import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { verifySession, getProfile } from "@/lib/auth/dal";
+import { UPGRADE_REQUIRED_STATE, hasFullAccess } from "@/lib/billing/entitlement";
 import { listAllContentForAdmin } from "@/lib/content/queries";
 import {
   parseChallengeImportCsv,
@@ -30,6 +31,7 @@ export async function enrollInChallenge(
   formData: FormData
 ): Promise<RoutineActionState> {
   const session = await verifySession();
+  if (!(await hasFullAccess())) return UPGRADE_REQUIRED_STATE;
   const parsed = uuid.safeParse(formData.get("challengeId"));
   if (!parsed.success) return { status: "error", message: "That challenge could not be found." };
   const challengeId = parsed.data;
@@ -67,6 +69,7 @@ export async function leaveChallenge(
   formData: FormData
 ): Promise<RoutineActionState> {
   const session = await verifySession();
+  if (!(await hasFullAccess())) return UPGRADE_REQUIRED_STATE;
   const parsed = uuid.safeParse(formData.get("challengeId"));
   if (!parsed.success) return { status: "error", message: "That challenge could not be found." };
   const challengeId = parsed.data;
@@ -94,6 +97,7 @@ export async function setChallengeDayDone(
   formData: FormData
 ): Promise<RoutineActionState> {
   const session = await verifySession();
+  if (!(await hasFullAccess())) return UPGRADE_REQUIRED_STATE;
   const parsed = z
     .object({ challengeDayId: uuid, done: z.enum(["true", "false"]) })
     .safeParse({ challengeDayId: formData.get("challengeDayId"), done: formData.get("done") });
