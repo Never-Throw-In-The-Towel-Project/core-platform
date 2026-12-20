@@ -37,6 +37,23 @@ code is non-zero if any migration fails to apply or any assertion fails.
      constraint, and a genuine duplicate raises `unique_violation`.
    - The `community-images` storage bucket and its object policies exist.
 
+## The paywall truth table (`entitlement_cases.json`)
+
+Who gets Pro access is decided twice: by the app (`resolveMemberEntitlement` in
+`src/lib/billing/entitlement.ts`) and by the database (`public.has_full_access()`,
+used by RLS on every Pro table and bucket). `entitlement_cases.json` is the single
+truth table both must satisfy:
+
+- **vitest** (`src/lib/billing/entitlement.parity.test.ts`) runs every case
+  through the TS resolver.
+- **this harness** (`assertions.sql` section 37) signs in as a real member for
+  every case and checks `has_full_access()` *and* what RLS actually lets them
+  read and post.
+
+Changing an entitlement rule means changing this file and both implementations;
+if they disagree, CI fails. Adding a new Pro table means gating its member
+policies with `(select public.has_full_access())` and adding it to section 37a.
+
 ## Caveats
 
 This validates SQL apply-ability plus role/RLS/GRANT behaviour against the real

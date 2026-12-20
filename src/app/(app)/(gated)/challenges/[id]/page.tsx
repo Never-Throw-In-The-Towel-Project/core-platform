@@ -5,6 +5,7 @@ import { getProfile } from "@/lib/auth/dal";
 import { getChallenge, getChallengeDays, getMyEnrollment, getMyCompletedDayIds } from "@/lib/challenges/queries";
 import { ChallengeExperience, type ChallengeDayView } from "@/components/challenges/ChallengeExperience";
 import type { Challenge, ChallengeDayWithContent, VideoCategory } from "@/types/database";
+import { requireFullAccess } from "@/lib/billing/entitlement";
 
 const CATEGORY_LABEL: Record<VideoCategory, string> = {
   mental_fitness: "Mental Fitness",
@@ -20,6 +21,8 @@ const CATEGORY_LABEL: Record<VideoCategory, string> = {
  * migration's "no day numbers" note.
  */
 export default async function ChallengeDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  // Re-check on every navigation, not just in the shared layout (security recon L6).
+  await requireFullAccess();
   const { id } = await params;
   const profile = await getProfile();
 

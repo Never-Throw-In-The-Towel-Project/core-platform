@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { verifySession } from "@/lib/auth/dal";
+import { endStripeBillingForUser } from "@/lib/billing/erasure";
 import { type RoutineActionState } from "./routineState";
 
 /**
@@ -33,6 +34,19 @@ export async function deleteAccount(
 
   if ((formData.get("confirm") ?? "").toString().trim().toUpperCase() !== "DELETE") {
     return { status: "error", message: "Type DELETE to confirm." };
+  }
+
+  // Stop all Stripe billing FIRST, and abort if we can't (security recon H2).
+  // The delete below cascades away the only link to the member's Stripe
+  // customer, so deleting the account while a subscription is live would keep
+  // charging their card with no way for us to find or stop it.
+  const billing = await endStripeBillingForUser(session.userId);
+  if (!billing.ok) {
+    return {
+      status: "error",
+      message:
+        "We couldn't cancel your subscription, so your account hasn't been deleted and nothing has changed. Please try again, or email support@ntitt.co.uk.",
+    };
   }
 
   try {

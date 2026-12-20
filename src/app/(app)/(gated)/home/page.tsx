@@ -43,6 +43,7 @@ import { MyRoutines } from "@/components/today/MyRoutines";
 import { getTodaysRoutines, type TodayRoutine } from "@/lib/routines/userRoutines";
 import { WelcomeVideoModal } from "@/components/welcome/WelcomeVideoModal";
 import type { ContentItem, ChallengeWithProgress } from "@/types/database";
+import { requireFullAccess } from "@/lib/billing/entitlement";
 
 const THEMED_TITLES: Record<Weekday, { title: string; subtitle: string }> = {
   ...CHECKIN_CONFIG,
@@ -92,6 +93,8 @@ function countAnswered(fields: PromptField[], answers: Record<string, unknown> |
 // wins board, review progress). Every gamification number is derived from the
 // user's own engagement; nothing private is ever shown to anyone but them.
 export default async function HomePage() {
+  // Re-check on every navigation, not just in the shared layout (security recon L6).
+  await requireFullAccess();
   const profile = await getProfile();
   const now = new Date();
   const timeZone = profile.timezone;

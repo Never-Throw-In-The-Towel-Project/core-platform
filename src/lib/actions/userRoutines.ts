@@ -4,6 +4,7 @@ import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { verifySession, getProfile } from "@/lib/auth/dal";
+import { UPGRADE_REQUIRED_STATE, hasFullAccess } from "@/lib/billing/entitlement";
 import { todayISODate } from "@/lib/routines/dates";
 import { type RoutineActionState } from "./routineState";
 
@@ -37,6 +38,7 @@ export async function createRoutineAction(
   formData: FormData
 ): Promise<RoutineActionState> {
   const session = await verifySession();
+  if (!(await hasFullAccess())) return UPGRADE_REQUIRED_STATE;
 
   const parsed = RoutineFieldsSchema.safeParse({
     label: formData.get("label"),
@@ -73,6 +75,7 @@ export async function updateRoutineAction(
   formData: FormData
 ): Promise<RoutineActionState> {
   await verifySession();
+  if (!(await hasFullAccess())) return UPGRADE_REQUIRED_STATE;
 
   const parsed = UpdateSchema.safeParse({
     id: formData.get("id"),
@@ -112,6 +115,7 @@ export async function setRoutineActiveAction(
   formData: FormData
 ): Promise<RoutineActionState> {
   await verifySession();
+  if (!(await hasFullAccess())) return UPGRADE_REQUIRED_STATE;
   const parsed = SetActiveSchema.safeParse({ id: formData.get("id"), active: formData.get("active") });
   if (!parsed.success) return { status: "error", message: "Couldn’t update that routine." };
 
@@ -138,6 +142,7 @@ export async function deleteRoutineAction(
   formData: FormData
 ): Promise<RoutineActionState> {
   await verifySession();
+  if (!(await hasFullAccess())) return UPGRADE_REQUIRED_STATE;
   const parsed = DeleteSchema.safeParse({ id: formData.get("id") });
   if (!parsed.success) return { status: "error", message: "Couldn’t delete that routine." };
 
@@ -165,6 +170,7 @@ export async function setRoutineDone(routineId: string, done: boolean): Promise<
 
   const session = await verifySession();
   const profile = await getProfile();
+  if (!(await hasFullAccess())) return { ok: false };
   const date = todayISODate(new Date(), profile.timezone);
 
   try {

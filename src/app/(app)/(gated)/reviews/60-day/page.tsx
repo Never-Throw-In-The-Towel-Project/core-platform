@@ -5,8 +5,11 @@ import { getActiveDayCount } from "@/lib/routines/dayState";
 import { getPendingPeriodicReview } from "@/lib/routines/periodicReview";
 import { PeriodicReviewForm } from "@/components/routines/PeriodicReviewForm";
 import type { SelfAssessment } from "@/types/database";
+import { requireFullAccess } from "@/lib/billing/entitlement";
 
 export default async function SixtyDayReviewPage() {
+  // Re-check on every navigation, not just in the shared layout (security recon L6).
+  await requireFullAccess();
   const profile = await getProfile();
   const activeDayCount = await getActiveDayCount(profile.id);
   const pending = await getPendingPeriodicReview(profile.id, activeDayCount);

@@ -19,6 +19,11 @@ export function DeleteAccountForm() {
         This permanently erases your account and all your private data (routines, reviews, scores, steps,
         badges and your community posts). It can&apos;t be undone.
       </p>
+      <p className="mt-2 text-xs text-muted">
+        If you pay for Pro, your subscription is cancelled immediately and you won&apos;t be charged again. Time left
+        in your current billing period isn&apos;t refunded automatically. Email support@ntitt.co.uk if you&apos;d like
+        to talk about it.
+      </p>
       <form action={formAction} className="mt-3 space-y-2">
         <label className="block text-sm">
           Type <span className="font-bold">DELETE</span> to confirm

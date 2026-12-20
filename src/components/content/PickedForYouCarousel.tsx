@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import type { ContentItem, VideoCategory } from "@/types/database";
+import { formatDuration } from "@/lib/format/duration";
 
 /**
  * The Library's "Picked for you" hero carousel (the designers' mockup — the
@@ -36,11 +37,6 @@ const CATEGORY_LABEL: Record<VideoCategory, string> = {
   nutrition: "Nutrition",
   tools_tips: "Tools & Tips",
 };
-
-function formatDuration(seconds: number | null): string | null {
-  if (!seconds || seconds <= 0) return null;
-  return `${Math.round(seconds / 60)} min`;
-}
 
 /** A short topic-ish label above a card: the first tag, else the category. */
 function eyebrowFor(item: ContentItem): string {

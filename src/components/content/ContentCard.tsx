@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ContentItem, ContentType } from "@/types/database";
+import { formatDuration } from "@/lib/format/duration";
 
 /**
  * One content tile for the member Library — a poster-led card linking to the
@@ -15,11 +16,6 @@ const TYPE_LABEL: Record<ContentType, string> = {
   image: "View",
   text: "Read",
 };
-
-function formatDuration(seconds: number | null): string | null {
-  if (!seconds || seconds <= 0) return null;
-  return `${Math.round(seconds / 60)} min`;
-}
 
 export function ContentCard({ item, badge }: { item: ContentItem; badge?: string }) {
   const duration = formatDuration(item.duration_seconds);

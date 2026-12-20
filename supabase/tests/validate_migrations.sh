@@ -80,6 +80,7 @@ done
 echo "── applying seed.sql"
 run -f "$SEED" >/dev/null
 echo "── running assertions"
-run -f "$ASSERTIONS"
+# The shared entitlement truth table (also read by vitest) -- see assertions.sql 37.
+run -v entitlement_cases="$(cat "$HERE/entitlement_cases.json")" -f "$ASSERTIONS"
 echo ""
 echo "VALIDATION OK — $i migrations + seed applied cleanly, all assertions passed."

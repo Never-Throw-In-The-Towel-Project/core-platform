@@ -15,6 +15,7 @@ import { WorkoutWednesdayForm } from "@/components/routines/WorkoutWednesdayForm
 import { toSundaySetupInitial, toThemedInitial, type ThemedInitial } from "@/lib/routines/checkinPrefill";
 import type { TextCheckinWeekday } from "@/lib/routines/checkinConfig";
 import type { ContentItem, Weekday, WorkoutSetting } from "@/types/database";
+import { requireFullAccess } from "@/lib/billing/entitlement";
 
 type PrivateClient = Awaited<ReturnType<typeof createClient>> | null;
 
@@ -79,6 +80,8 @@ export default async function CheckinPage({
 }: {
   searchParams: Promise<{ day?: string }>;
 }) {
+  // Re-check on every navigation, not just in the shared layout (security recon L6).
+  await requireFullAccess();
   const { day } = await searchParams;
   const profile = await getProfile();
   const now = new Date();

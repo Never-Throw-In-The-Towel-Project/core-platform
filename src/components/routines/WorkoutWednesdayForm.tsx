@@ -10,16 +10,12 @@ import {
   WORKOUT_WEDNESDAY_PBS,
 } from "@/lib/routines/workoutWednesdayPrompts";
 import type { ContentItem, WorkoutSetting } from "@/types/database";
+import { formatDuration } from "@/lib/format/duration";
 
 const MODES: { value: WorkoutSetting; label: string }[] = [
   { value: "home", label: "Home workout" },
   { value: "gym", label: "Gym workout" },
 ];
-
-function formatDuration(seconds: number | null): string | null {
-  if (!seconds || seconds <= 0) return null;
-  return `${Math.round(seconds / 60)} min`;
-}
 
 /**
  * Workout Wednesday: pick where you're training today -- Home or Gym -- and the
