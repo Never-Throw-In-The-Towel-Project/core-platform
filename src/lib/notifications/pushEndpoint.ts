@@ -19,7 +19,7 @@
  * The SAME rule is enforced by the database (push_subscriptions_endpoint_allowed
  * CHECK, migration 20261222000000_security_wave4_pr6.sql) so the REST path can't
  * skip it, and the cron re-checks before sending. Keep the three in lockstep --
- * pushEndpoint.test.ts and harness assertion 39 pin the same cases.
+ * pushEndpoint.test.ts and harness assertion 40 pin the same cases.
  */
 
 const EXACT_HOSTS = new Set(["fcm.googleapis.com", "updates.push.services.mozilla.com"]);

@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { isAllowedPushEndpoint, isValidPushKeys } from "./pushEndpoint";
 
-// Shared with supabase/tests/assertions.sql section 39 (the DB CHECK) -- keep in sync.
+// Shared with supabase/tests/assertions.sql section 40 (the DB CHECK) -- keep in sync.
 const ALLOWED = [
   "https://fcm.googleapis.com/fcm/send/dXk3abc:APA91bHq_x-y",
   "https://fcm.googleapis.com/wp/dXk3abc",
