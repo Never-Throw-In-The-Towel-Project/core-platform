@@ -35,6 +35,9 @@ export const SCHEMA_SENTINELS: {
   // The auth Send Email hook's replay guard: if this migration isn't pushed the
   // hook fails open (still sends, logs auth_hook_replay_guard_unavailable).
   { schema: "private", table: "auth_hook_webhook_ids", migration: "20261222180000_auth_hook_replay_guard" },
+  // Auth form rate limits: if this migration isn't pushed, the forms fail open
+  // (still work, log auth_rate_limit_unavailable).
+  { schema: "private", table: "auth_rate_limits", migration: "20261222200000_auth_rate_limits" },
   // Ask for Support attach/hourly-cap (M4): if this migration isn't pushed, the
   // action falls back to a plain insert (no attach, no cap) -- still safe, but
   // the protection is off until it's applied.

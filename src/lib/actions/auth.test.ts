@@ -5,6 +5,7 @@ vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
 vi.mock("@/lib/auth/dal", () => ({ verifySession: vi.fn() }));
 vi.mock("@/lib/auth/landing", () => ({ resolveLandingPath: vi.fn() }));
 vi.mock("@/lib/auth/redirect", () => ({ isSafeRedirectPath: () => true }));
+vi.mock("@/lib/security/authRateLimit", () => ({ allowAuthAttempt: async () => true }));
 
 const resetMock = vi.fn(() => Promise.resolve({ data: {}, error: null }));
 vi.mock("@/lib/supabase/server", () => ({

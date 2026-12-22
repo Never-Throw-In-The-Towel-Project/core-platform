@@ -2,6 +2,7 @@
 
 import { useActionState, useState } from "react";
 import Link from "next/link";
+import { AuthCaptcha } from "@/components/security/AuthCaptcha";
 import { signUp } from "@/lib/actions/signup";
 import { initialRoutineState } from "@/lib/actions/routineState";
 import { IDENTITY_PREFERENCES } from "@/lib/identity/preference";
@@ -120,6 +121,7 @@ export function SignupForm({ next }: { next?: string }) {
           <Link href="/privacy" target="_blank" className="underline">Privacy Policy</Link>.
         </span>
       </label>
+      <AuthCaptcha action="signup" resetOn={state} />
       {message && (
         <p role="alert" className="text-sm text-brand-accent-deep">
           {message}

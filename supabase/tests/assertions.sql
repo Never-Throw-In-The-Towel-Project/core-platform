@@ -21,8 +21,8 @@ begin
     raise exception 'RLS disabled on % public/private table(s)', missing;
   end if;
   select count(*) into total from pg_tables where schemaname in ('public','private');
-  if total <> 50 then
-    raise exception 'expected 50 public+private tables (30+20), found %', total;
+  if total <> 51 then
+    raise exception 'expected 51 public+private tables (30+21), found %', total;
   end if;
   raise notice 'PASS  1  RLS enabled on all % public/private tables', total;
 end
@@ -3805,6 +3805,96 @@ begin
     raise exception 'FAIL advisors: members lost company_headcount (k-anon policies need it)';
   end if;
   raise notice 'PASS  41e advisors: search_path pinned everywhere; trigger fns not API-callable; company_headcount not anon-callable';
+end
+$$;
+
+-- ============================================================================
+-- 42. Auth form rate limits (20261222200000_auth_rate_limits.sql).
+-- ============================================================================
+\echo '── 42. auth form rate limits'
+
+-- 42a Counting: allowed up to the limit, refused after it, fresh after the
+--     window, and a refusal leaves the later keys untouched.
+do $$
+declare i int; n int;
+begin
+  set local role service_role;
+  for i in 1 .. 3 loop
+    if not public.hit_auth_rate_limits(array['t:ip', 't:email'], array[3, 10], array[900, 3600]) then
+      raise exception 'FAIL 42a: attempt % of 3 was refused', i;
+    end if;
+  end loop;
+  if public.hit_auth_rate_limits(array['t:ip', 't:email'], array[3, 10], array[900, 3600]) then
+    raise exception 'FAIL 42a: the attempt over the limit was allowed';
+  end if;
+  select hits into n from private.auth_rate_limits where key = 't:email';
+  if n <> 3 then
+    raise exception 'FAIL 42a: a blocked address used up the email allowance (hits %)', n;
+  end if;
+  -- the last key can refuse too
+  if public.hit_auth_rate_limits(array['t:ip2', 't:email'], array[3, 3], array[900, 3600]) then
+    raise exception 'FAIL 42a: the email limit was not applied to a new address';
+  end if;
+
+  -- refused attempts must not push the window back
+  update private.auth_rate_limits set expires_at = now() + interval '5 seconds' where key = 't:ip';
+  perform public.hit_auth_rate_limits(array['t:ip'], array[3], array[900]);
+  if (select expires_at from private.auth_rate_limits where key = 't:ip') <> now() + interval '5 seconds' then
+    raise exception 'FAIL 42a: a refused attempt extended the window';
+  end if;
+
+  update private.auth_rate_limits set expires_at = now() - interval '1 second' where key in ('t:ip', 't:ip2');
+  if not public.hit_auth_rate_limits(array['t:ip'], array[3], array[900]) then
+    raise exception 'FAIL 42a: still refused after the window passed';
+  end if;
+  if exists (select 1 from private.auth_rate_limits where key = 't:ip2') then
+    raise exception 'FAIL 42a: expired rows are not tidied away';
+  end if;
+  delete from private.auth_rate_limits;
+  raise notice 'PASS  42a rate limits: count, refuse, reset, spare later keys, tidy';
+end
+$$;
+
+-- 42b Malformed calls raise (the app logs it and lets the attempt through)
+--     rather than silently counting nothing.
+do $$
+declare bad text;
+begin
+  foreach bad in array array[
+    $q$select public.hit_auth_rate_limits(array[]::text[], array[]::int[], array[]::int[])$q$,
+    $q$select public.hit_auth_rate_limits(null, array[1], array[1])$q$,
+    $q$select public.hit_auth_rate_limits(array['a','b'], array[1], array[1,1])$q$,
+    $q$select public.hit_auth_rate_limits(array['a'], array[0], array[1])$q$,
+    $q$select public.hit_auth_rate_limits(array['a'], array[1], array[null]::int[])$q$,
+    $q$select public.hit_auth_rate_limits(array[null]::text[], array[1], array[1])$q$]
+  loop
+    begin
+      execute bad;
+      raise exception 'FAIL 42b: accepted %', bad;
+    exception when invalid_parameter_value then null;
+    end;
+  end loop;
+  raise notice 'PASS  42b rate limits: malformed calls are rejected';
+end
+$$;
+
+-- 42c Members and anonymous callers can neither read, change nor use the
+--     counters (calling it could lock someone else out).
+do $$
+declare r text;
+begin
+  foreach r in array array['anon', 'authenticated'] loop
+    if has_function_privilege(r, 'public.hit_auth_rate_limits(text[], integer[], integer[])', 'EXECUTE') then
+      raise exception 'FAIL 42c: % can execute hit_auth_rate_limits', r;
+    end if;
+    if has_table_privilege(r, 'private.auth_rate_limits', 'SELECT, INSERT, UPDATE, DELETE') then
+      raise exception 'FAIL 42c: % has access to private.auth_rate_limits', r;
+    end if;
+  end loop;
+  if not (select relrowsecurity from pg_class where oid = 'private.auth_rate_limits'::regclass) then
+    raise exception 'FAIL 42c: RLS is off on private.auth_rate_limits';
+  end if;
+  raise notice 'PASS  42c rate limits: service_role only';
 end
 $$;
 

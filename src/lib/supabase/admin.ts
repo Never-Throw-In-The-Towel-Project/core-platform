@@ -17,6 +17,8 @@ import { createClient as createSupabaseClient } from "@supabase/supabase-js";
  *     claim_support_alert_route functions and the delivery_status write, with
  *     user_id/company_id taken from the caller's verified profile -- members
  *     have no UPDATE on support_requests, by design
+ *   - service-role-only guards around sign-in itself, where there is no session
+ *     yet: the auth form rate limits (lib/security/authRateLimit.ts)
  *
  * Do not use this client inside a Server Action or page that runs on behalf
  * of a specific end user's request — use lib/supabase/server.ts there so
