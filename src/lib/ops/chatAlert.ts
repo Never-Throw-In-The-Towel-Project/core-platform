@@ -1,7 +1,7 @@
 import "server-only";
 
 /**
- * Post an operator alert into the team's Google Chat room (the "Dev Bigs" space)
+ * Post an operator alert into the team's Google Chat room (the "Dev Reports" space)
  * through a Chat incoming webhook. Vercel's alerts can't fire on a log keyword,
  * so this is how billing problems reach a human.
  *
