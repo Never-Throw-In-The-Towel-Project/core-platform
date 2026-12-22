@@ -2,6 +2,7 @@ import "server-only";
 import type { Company, SupportUrgency } from "@/types/database";
 import { renderBrandedEmail } from "@/lib/email/layout";
 import { sendBrandedEmail } from "@/lib/email/brevo";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 /**
  * The one flow in the platform the brief calls a failure condition if it's
@@ -309,19 +310,85 @@ function constantTimeStringsEqual(
  * a little early isn't a security incident). This is what the response-time
  * monitor (see src/app/api/jobs/monitor-support-response-time) reads to
  * know a request no longer needs escalating.
+ *
+ * EXPIRES after ACK_TOKEN_TTL_DAYS (security remediation). The link sits in SMS
+ * and email inboxes indefinitely; without an expiry, anyone who ever sees an old
+ * alert could still flip that request to "contacted" months later. The token is
+ * `<expiresAtUnixSeconds>.<hmacHex>`, the HMAC covering the request id AND the
+ * expiry, so the expiry can't be edited without breaking the signature.
  */
-export async function generateAckToken(requestId: string): Promise<string | null> {
-  const secret = process.env.SUPPORT_ACK_TOKEN_SECRET;
-  if (!secret) return null;
+export const ACK_TOKEN_TTL_DAYS = 30;
+const ACK_TOKEN_TTL_SECONDS = ACK_TOKEN_TTL_DAYS * 86_400;
+const ACK_TOKEN_RE = /^(\d{1,12})\.([0-9a-f]{64})$/;
+// LEGACY (pre-expiry) tokens: a bare HMAC of the request id. Accepted only for a
+// request created inside the same TTL window, so links already in inboxes at
+// deploy keep working for at most 30 days and then die like new ones. Once every
+// legacy link is past that window (30 days after this ships) this branch is dead
+// code and can be deleted with legacyAckTokenStillValid.
+const LEGACY_ACK_TOKEN_RE = /^[0-9a-f]{64}$/;
+
+export type AckTokenCheck = "valid" | "expired" | "invalid";
+
+async function signAck(secret: string, requestId: string, expiresAt: number): Promise<string> {
   const { createHmac } = await import("node:crypto");
-  return createHmac("sha256", secret).update(requestId).digest("hex");
+  return createHmac("sha256", secret).update(`ack.v2|${requestId}|${expiresAt}`).digest("hex");
 }
 
-export async function verifyAckToken(requestId: string, token: string): Promise<boolean> {
-  const expected = await generateAckToken(requestId);
-  if (expected === null) return false;
-  const { timingSafeEqual } = await import("node:crypto");
-  return constantTimeStringsEqual(expected, token, timingSafeEqual);
+export async function generateAckToken(requestId: string, nowMs: number = Date.now()): Promise<string | null> {
+  const secret = process.env.SUPPORT_ACK_TOKEN_SECRET;
+  if (!secret) return null;
+  const expiresAt = Math.floor(nowMs / 1000) + ACK_TOKEN_TTL_SECONDS;
+  return `${expiresAt}.${await signAck(secret, requestId, expiresAt)}`;
+}
+
+/** Full check, telling an expired link apart from a bad one so the landing page
+ *  can say which. Signature first: "expired" is only ever reported for a token
+ *  we really issued. */
+export async function checkAckToken(
+  requestId: string,
+  token: string,
+  nowMs: number = Date.now()
+): Promise<AckTokenCheck> {
+  const secret = process.env.SUPPORT_ACK_TOKEN_SECRET;
+  if (!secret || !requestId || !token) return "invalid";
+  const { createHmac, timingSafeEqual } = await import("node:crypto");
+
+  const m = ACK_TOKEN_RE.exec(token);
+  if (m) {
+    const expiresAt = Number(m[1]);
+    const expected = await signAck(secret, requestId, expiresAt);
+    if (!constantTimeStringsEqual(expected, m[2], timingSafeEqual)) return "invalid";
+    return Math.floor(nowMs / 1000) < expiresAt ? "valid" : "expired";
+  }
+
+  if (LEGACY_ACK_TOKEN_RE.test(token)) {
+    const expected = createHmac("sha256", secret).update(requestId).digest("hex");
+    if (!constantTimeStringsEqual(expected, token, timingSafeEqual)) return "invalid";
+    return (await legacyAckTokenStillValid(requestId, nowMs)) ? "valid" : "expired";
+  }
+
+  return "invalid";
+}
+
+export async function verifyAckToken(requestId: string, token: string, nowMs: number = Date.now()): Promise<boolean> {
+  return (await checkAckToken(requestId, token, nowMs)) === "valid";
+}
+
+/** A legacy token carries no expiry, so its age is the request's own age. Fails
+ *  closed: an unknown request or a failed lookup is treated as expired. */
+async function legacyAckTokenStillValid(requestId: string, nowMs: number): Promise<boolean> {
+  try {
+    const { data, error } = await createAdminClient("private")
+      .from("support_requests")
+      .select("created_at")
+      .eq("id", requestId)
+      .maybeSingle();
+    if (error || !data?.created_at) return false;
+    const created = Date.parse(String(data.created_at));
+    return Number.isFinite(created) && nowMs - created < ACK_TOKEN_TTL_SECONDS * 1000;
+  } catch {
+    return false;
+  }
 }
 
 async function buildAckUrl(requestId: string): Promise<string> {

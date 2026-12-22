@@ -21,8 +21,8 @@ begin
     raise exception 'RLS disabled on % public/private table(s)', missing;
   end if;
   select count(*) into total from pg_tables where schemaname in ('public','private');
-  if total <> 48 then
-    raise exception 'expected 48 public+private tables (30+18), found %', total;
+  if total <> 49 then
+    raise exception 'expected 49 public+private tables (30+19), found %', total;
   end if;
   raise notice 'PASS  1  RLS enabled on all % public/private tables', total;
 end
@@ -3426,6 +3426,87 @@ begin
     end;
   end loop;
   raise notice 'PASS  39d live: anon cannot read community posts, comments or likes';
+end
+$$;
+reset role;
+
+-- ============================================================================
+-- 40. Auth Send Email hook replay guard (20261222180000_auth_hook_replay_guard).
+-- A webhook-id is accepted once per 10 minutes; a replay is refused; a released
+-- claim (failed send) can be claimed again; expired ids are pruned; and nobody
+-- but service_role can read the table or call the functions.
+-- ============================================================================
+set role service_role;
+do $$
+begin
+  if not public.claim_auth_hook_webhook_id('msg_replay_1') then
+    raise exception 'FAIL 40: first claim of a new webhook-id was refused';
+  end if;
+  if public.claim_auth_hook_webhook_id('msg_replay_1') then
+    raise exception 'FAIL 40: a replayed webhook-id was accepted';
+  end if;
+
+  perform public.release_auth_hook_webhook_id('msg_replay_1');
+  if not public.claim_auth_hook_webhook_id('msg_replay_1') then
+    raise exception 'FAIL 40: a released webhook-id could not be claimed again (retry after a failed send)';
+  end if;
+
+  -- Just inside the window: still a replay. Just outside: pruned and claimable.
+  update private.auth_hook_webhook_ids set received_at = now() - interval '9 minutes 50 seconds'
+    where webhook_id = 'msg_replay_1';
+  if public.claim_auth_hook_webhook_id('msg_replay_1') then
+    raise exception 'FAIL 40: a webhook-id seen 9m50s ago was accepted again';
+  end if;
+  insert into private.auth_hook_webhook_ids (webhook_id, received_at)
+    values ('msg_old', now() - interval '11 minutes');
+  update private.auth_hook_webhook_ids set received_at = now() - interval '10 minutes 10 seconds'
+    where webhook_id = 'msg_replay_1';
+  if not public.claim_auth_hook_webhook_id('msg_replay_1') then
+    raise exception 'FAIL 40: a webhook-id older than 10 minutes was not pruned';
+  end if;
+  if exists (select 1 from private.auth_hook_webhook_ids where webhook_id = 'msg_old') then
+    raise exception 'FAIL 40: expired webhook-ids are not pruned';
+  end if;
+
+  begin
+    perform public.claim_auth_hook_webhook_id('');
+    raise exception 'FAIL 40: an empty webhook-id was accepted';
+  exception when invalid_parameter_value then null;
+  end;
+  begin
+    perform public.claim_auth_hook_webhook_id(repeat('x', 257));
+    raise exception 'FAIL 40: an over-long webhook-id was accepted';
+  exception when invalid_parameter_value then null;
+  end;
+  raise notice 'PASS  40  auth hook replay guard: once per 10 min, replay refused, release + prune work, bad ids rejected';
+end
+$$;
+reset role;
+
+-- 40b members and anonymous callers get nothing: no table access, no RPC.
+do $$
+declare r text;
+begin
+  foreach r in array array['authenticated', 'anon'] loop
+    execute format('set local role %I', r);
+    begin
+      perform public.claim_auth_hook_webhook_id('msg_member');
+      raise exception 'FAIL 40b: % could call claim_auth_hook_webhook_id', r;
+    exception when insufficient_privilege then null;
+    end;
+    begin
+      perform public.release_auth_hook_webhook_id('msg_replay_1');
+      raise exception 'FAIL 40b: % could call release_auth_hook_webhook_id', r;
+    exception when insufficient_privilege then null;
+    end;
+    begin
+      perform 1 from private.auth_hook_webhook_ids;
+      raise exception 'FAIL 40b: % could read private.auth_hook_webhook_ids', r;
+    exception when insufficient_privilege then null;
+    end;
+    reset role;
+  end loop;
+  raise notice 'PASS  40b auth hook replay guard is service_role only (authenticated + anon denied)';
 end
 $$;
 reset role;

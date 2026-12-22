@@ -186,9 +186,25 @@ Server action → **Billing Portal session** → redirect. Card updates, plan sw
 ### c) Webhook `/api/stripe/webhook` — authoritative state sync
 Mirrors the existing signed-webhook pattern (`/api/auth/send-email`): **Node runtime**,
 **raw body**, **signature-verified** against `STRIPE_WEBHOOK_SECRET`, **idempotent**,
-service-role writes. Handle: `checkout.session.completed`,
-`customer.subscription.created/updated/deleted`, `invoice.paid`, `invoice.payment_failed`.
+service-role writes. Handles exactly `checkout.session.completed` and
+`customer.subscription.created/updated/deleted` (the `HANDLED` set in the route); every
+other event is ACKed and ignored, so the Stripe endpoint should subscribe to those four
+only. (Invoice outcomes arrive as the subscription status change they cause.)
 **Entitlement is granted only here**, never from the browser redirect.
+
+### c2) Nightly reconciliation `/api/jobs/reconcile-stripe`
+
+A Vercel cron (04:00 UTC, `CRON_SECRET`-protected) compares every Stripe subscription
+with `subscriptions` and `company_subscriptions`. Drift (a field differs, a live
+subscription has no row, a row still live after Stripe cancelled it) is fixed by running
+the webhook's own sync on the subscription re-fetched from Stripe. Anything it can't
+safely fix (unmappable subscription, a non-Pro price, two live subscriptions for one
+member or company, a row pointing at a subscription Stripe doesn't have) is only
+alerted: one `stripe_reconcile_alert` log line each plus a `stripe_reconcile_summary`.
+`?dryRun=1` reports without writing. See `src/lib/billing/reconcile.ts`.
+
+Every 500 from the webhook logs one `stripe_webhook_failed` JSON line (reason, Stripe
+event id and type, cause) for a Vercel log alert.
 
 ### d) Config / health
 Add a **`stripe` group** to `src/lib/health/config.ts` (`STRIPE_SECRET_KEY`,
@@ -228,7 +244,13 @@ anyone else.
 
 **Built (PR 7) as a one-off JOB, not a migration** — a migration would fire at deploy
 (i.e. now, mid-test), but the grace window must start at *launch*. So the code lands now
-and is triggered by hand once, at go-live, with the `CRON_SECRET` bearer:
+and is triggered by hand once, at go-live, with the `CRON_SECRET` bearer.
+
+**Off by default (security remediation L3).** The route answers 404 unless
+`GRANDFATHER_ENABLED=true` is set on the deployment, so a leaked `CRON_SECRET` can't
+mass-grant and mass-email later. At launch: set `GRANDFATHER_ENABLED=true` on Vercel
+(Production) and redeploy, run the two calls below, then **remove the variable and
+redeploy**. A later PR deletes the route.
 
 ```
 # preview (read-only): how many members would be granted + emailed
