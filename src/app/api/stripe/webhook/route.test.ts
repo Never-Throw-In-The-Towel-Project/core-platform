@@ -17,6 +17,9 @@ const syncCompanySubscriptionFromStripe = vi.fn(() => Promise.resolve({ ok: true
 const isCompanyStripeCustomer = vi.fn(() => Promise.resolve(false));
 vi.mock("@/lib/billing/companyBilling", () => ({ syncCompanySubscriptionFromStripe, isCompanyStripeCustomer }));
 
+const postThrottledChatAlert = vi.fn(() => Promise.resolve("sent"));
+vi.mock("@/lib/ops/chatAlert", () => ({ postThrottledChatAlert }));
+
 const { POST } = await import("./route");
 
 function req(body = "{}", sig: string | null = "t=1,v1=sig"): NextRequest {
@@ -242,5 +245,24 @@ describe("Stripe webhook — every 500 logs one structured `stripe_webhook_faile
     retrieve.mockResolvedValueOnce(sub({ status: "active" }));
     expect((await POST(req())).status).toBe(200);
     expect(failureLines()).toHaveLength(0);
+  });
+
+  it("posts a throttled Google Chat alert keyed by failure reason on a 500, and none on a 400", async () => {
+    constructEvent.mockReturnValueOnce({ ...subEvent("customer.subscription.updated", sub({})), id: "evt_chat" });
+    retrieve.mockRejectedValueOnce(new Error("Stripe unavailable"));
+    await POST(req());
+    expect(postThrottledChatAlert).toHaveBeenCalledTimes(1);
+    const [key, text, windowMs] = postThrottledChatAlert.mock.calls[0] as unknown as [string, string, number];
+    expect(key).toBe("stripe_webhook_failed:handler_error");
+    expect(text).toContain("Stripe webhook failed");
+    expect(text).toContain("customer.subscription.updated evt_chat");
+    expect(windowMs).toBe(10 * 60_000);
+
+    postThrottledChatAlert.mockClear();
+    constructEvent.mockImplementationOnce(() => {
+      throw new Error("bad sig");
+    });
+    await POST(req());
+    expect(postThrottledChatAlert).not.toHaveBeenCalled();
   });
 });

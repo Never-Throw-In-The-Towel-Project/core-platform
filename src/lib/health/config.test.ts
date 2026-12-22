@@ -28,6 +28,7 @@ const FULL_ENV: Record<string, string> = {
   STRIPE_PRICE_PRO_ANNUAL: "price_annual",
   NEXT_PUBLIC_TURNSTILE_SITE_KEY: "0x4AAAAAAA",
   TURNSTILE_SECRET_KEY: "0x4AAAAAAA-secret",
+  GOOGLE_CHAT_ALERT_WEBHOOK_URL: "https://chat.googleapis.com/v1/spaces/x/messages",
 };
 
 const group = (summary: ReturnType<typeof summarizeConfig>, key: string) =>
@@ -117,5 +118,13 @@ describe("summarizeConfig", () => {
     const summary = summarizeConfig(env);
     expect(summary.criticalOk).toBe(false);
     expect(group(summary, "turnstile").missing).toEqual(["TURNSTILE_SECRET_KEY"]);
+  });
+
+  it("reports a missing GOOGLE_CHAT_ALERT_WEBHOOK_URL without failing criticalOk", () => {
+    const { GOOGLE_CHAT_ALERT_WEBHOOK_URL, ...env } = FULL_ENV;
+    void GOOGLE_CHAT_ALERT_WEBHOOK_URL;
+    const summary = summarizeConfig(env);
+    expect(summary.criticalOk).toBe(true);
+    expect(group(summary, "opsAlerts")).toMatchObject({ configured: false, missing: ["GOOGLE_CHAT_ALERT_WEBHOOK_URL"] });
   });
 });
