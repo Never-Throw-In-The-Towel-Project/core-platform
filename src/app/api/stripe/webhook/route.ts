@@ -27,11 +27,49 @@ const HANDLED = new Set<string>([
   "customer.subscription.deleted",
 ]);
 
+/**
+ * The ONE log line every 500 from this endpoint emits (security remediation:
+ * webhook alerting). A 500 means Stripe will retry, and if it keeps failing
+ * Stripe eventually disables the endpoint, at which point subscription state
+ * silently stops syncing. So each 500 writes a single-line JSON record with a
+ * fixed `event` key that a Vercel log alert matches on (query
+ * `stripe_webhook_failed`). Ids and error text only, never payloads or PII.
+ */
+const FAILURE_EVENT = "stripe_webhook_failed";
+
+type FailureReason = "not_configured" | "handler_error" | "unexpected_error";
+
+function failed(
+  reason: FailureReason,
+  ctx: { stripeEventId?: string; stripeEventType?: string; cause?: unknown } = {}
+): NextResponse {
+  console.error(
+    JSON.stringify({
+      event: FAILURE_EVENT,
+      reason,
+      stripe_event_id: ctx.stripeEventId ?? null,
+      stripe_event_type: ctx.stripeEventType ?? null,
+      cause: ctx.cause === undefined ? null : String(ctx.cause).slice(0, 500),
+    })
+  );
+  const message = reason === "not_configured" ? "not configured" : "handler error";
+  return NextResponse.json({ error: { message } }, { status: 500 });
+}
+
 export async function POST(req: NextRequest) {
+  try {
+    return await processWebhook(req);
+  } catch (err) {
+    // Anything not already mapped to a response (e.g. reading the body failed).
+    // Still a 500, so it still emits the alertable line.
+    return failed("unexpected_error", { cause: err });
+  }
+}
+
+async function processWebhook(req: NextRequest): Promise<NextResponse> {
   const secret = process.env.STRIPE_WEBHOOK_SECRET;
   if (!secret) {
-    console.error("[stripe/webhook] STRIPE_WEBHOOK_SECRET is not set");
-    return NextResponse.json({ error: { message: "not configured" } }, { status: 500 });
+    return failed("not_configured", { cause: "STRIPE_WEBHOOK_SECRET is not set" });
   }
 
   const sig = req.headers.get("stripe-signature");
@@ -47,6 +85,7 @@ export async function POST(req: NextRequest) {
   } catch {
     // Verification failed: not from Stripe, or STRIPE_WEBHOOK_SECRET doesn't match
     // the endpoint's secret in the Stripe dashboard. Logged so that's visible.
+    // (A 400, not a 500: anyone can POST here, so this must not page anyone.)
     console.warn("[stripe/webhook] signature verification failed — check STRIPE_WEBHOOK_SECRET matches the Stripe endpoint");
     return NextResponse.json({ error: { message: "invalid signature" } }, { status: 400 });
   }
@@ -61,8 +100,7 @@ export async function POST(req: NextRequest) {
   } catch (err) {
     // A thrown error (e.g. a transient DB failure) returns 500 so Stripe retries;
     // the upserts are idempotent, so the retry re-applies the same state safely.
-    console.error("[stripe/webhook] handler failed", { type: event.type, cause: String(err) });
-    return NextResponse.json({ error: { message: "handler error" } }, { status: 500 });
+    return failed("handler_error", { stripeEventId: event.id, stripeEventType: event.type, cause: err });
   }
 
   return NextResponse.json({ received: true }, { status: 200 });

@@ -1,4 +1,4 @@
-import { verifyAckToken } from "@/lib/support/alert";
+import { checkAckToken } from "@/lib/support/alert";
 import { acknowledgeSupportRequest } from "@/lib/actions/support";
 
 // A SAFE landing page: rendering it (GET) does nothing -- the request is only
@@ -43,11 +43,21 @@ export default async function SupportAckPage({
     );
   }
 
-  const valid = Boolean(request) && Boolean(token) && (await verifyAckToken(request, token));
+  // Display only: the server action re-verifies before any write.
+  const check = request && token ? await checkAckToken(request, token) : "invalid";
+  const valid = check === "valid";
 
   return (
     <main className="mx-auto max-w-md px-6 py-16">
-      {!valid ? (
+      {check === "expired" ? (
+        <>
+          <h1 className="text-2xl font-extrabold tracking-tight">This link has expired</h1>
+          <p className="mt-3 text-sm text-muted">
+            Links to mark a request as contacted work for 30 days. If someone reached out for support, please
+            contact them directly.
+          </p>
+        </>
+      ) : !valid ? (
         <>
           <h1 className="text-2xl font-extrabold tracking-tight">This link isn’t valid</h1>
           <p className="mt-3 text-sm text-muted">

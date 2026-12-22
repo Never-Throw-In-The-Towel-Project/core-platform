@@ -22,9 +22,25 @@ import { getUserEmail, sendGrandfatherEmail } from "@/lib/billing/notifications"
  * startAppTrial (the single source of truth for the one-trial-ever guard), so the
  * job is safe to re-run: a member who already has a trial or a Stripe subscription
  * is skipped and not re-emailed.
+ *
+ * OFF BY DEFAULT (security remediation L3). The job grants Pro to, and emails,
+ * every Direct member, so a leaked CRON_SECRET must not be enough to fire it any
+ * time after launch. It runs only while GRANDFATHER_ENABLED is exactly "true":
+ * set it on Vercel (Production) for the launch run, redeploy, dry-run, execute,
+ * then REMOVE it and redeploy. While unset it answers 404 before any auth or DB
+ * work, so it looks like no endpoint at all. A later PR deletes this route.
  */
 
+/** The launch-only switch. Exactly "true" (not "1"/"yes") so a stray value can't
+ *  turn a mass grant + email on by accident. */
+function isGrandfatherEnabled(): boolean {
+  return process.env.GRANDFATHER_ENABLED === "true";
+}
+
 export async function GET(request: NextRequest) {
+  if (!isGrandfatherEnabled()) {
+    return NextResponse.json({ error: "not found" }, { status: 404 });
+  }
   if (!(await verifyCronRequest(request))) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
