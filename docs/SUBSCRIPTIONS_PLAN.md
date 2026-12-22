@@ -202,6 +202,9 @@ safely fix (unmappable subscription, a non-Pro price, two live subscriptions for
 member or company, a row pointing at a subscription Stripe doesn't have) is only
 alerted: one `stripe_reconcile_alert` log line each plus a `stripe_reconcile_summary`.
 `?dryRun=1` reports without writing. See `src/lib/billing/reconcile.ts`.
+A run that fixed or found anything also sends **one** email to `OPS_ALERT_EMAIL`
+(none on a clean night or a dry run), because Vercel's alerts can't fire on a log
+keyword. A failed webhook shows up there too, as the drift it leaves behind.
 
 Every 500 from the webhook logs one `stripe_webhook_failed` JSON line (reason, Stripe
 event id and type, cause) for a Vercel log alert.

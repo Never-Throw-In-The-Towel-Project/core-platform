@@ -3,6 +3,7 @@ import { verifyCronRequest } from "@/lib/auth/cron";
 import { isStripeConfigured } from "@/lib/stripe/client";
 import { proPriceId } from "@/lib/billing/plans";
 import { runReconciliation } from "@/lib/billing/reconcile";
+import { sendReconcileAlert } from "@/lib/billing/reconcileAlert";
 
 /**
  * Nightly Stripe ↔ subscription-table reconciliation (vercel.json, 04:00 UTC).
@@ -15,6 +16,8 @@ import { runReconciliation } from "@/lib/billing/reconcile";
  *
  * Alerting: one `stripe_reconcile_alert` JSON line per orphan (capped, with the
  * full count in the summary) and one `stripe_reconcile_summary` line per run.
+ * A run that found anything also sends ONE email to OPS_ALERT_EMAIL (see
+ * src/lib/billing/reconcileAlert.ts), because Vercel can't alert on a log line.
  * A run that hit errors returns 500 so the cron shows as failed in Vercel.
  */
 export const dynamic = "force-dynamic";
@@ -64,7 +67,10 @@ export async function GET(request: NextRequest) {
     orphans: report.orphans.length,
     errors: report.errors.length,
   };
-  (report.orphans.length || report.errors.length ? console.error : console.log)(JSON.stringify(summary));
+  const alertEmail = await sendReconcileAlert(report);
+  (report.orphans.length || report.errors.length ? console.error : console.log)(
+    JSON.stringify({ ...summary, alert_email: alertEmail })
+  );
 
   const status = report.errors.length ? 500 : 200;
   return NextResponse.json({ ok: status === 200, ...report }, { status });

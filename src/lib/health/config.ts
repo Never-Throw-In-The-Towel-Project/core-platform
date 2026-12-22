@@ -84,6 +84,13 @@ const GROUP_DEFS: { key: string; label: string; critical: boolean; vars: string[
     ],
   },
   {
+    key: "opsAlerts",
+    label: "Ops alert email (nightly Stripe check)",
+    // Non-critical: unset only means the reconciliation reports to logs alone.
+    critical: false,
+    vars: ["OPS_ALERT_EMAIL"],
+  },
+  {
     key: "sms",
     label: "Support SMS (Twilio)",
     critical: false,

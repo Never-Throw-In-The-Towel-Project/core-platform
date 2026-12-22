@@ -26,6 +26,7 @@ const FULL_ENV: Record<string, string> = {
   STRIPE_WEBHOOK_SECRET: "whsec_x",
   STRIPE_PRICE_PRO_MONTHLY: "price_monthly",
   STRIPE_PRICE_PRO_ANNUAL: "price_annual",
+  OPS_ALERT_EMAIL: "ops@ntitt.co.uk",
 };
 
 const group = (summary: ReturnType<typeof summarizeConfig>, key: string) =>
@@ -107,5 +108,13 @@ describe("summarizeConfig", () => {
     // value. The point is that a value (with spaces/punctuation) never appears.
     expect(allMissing.every((name) => /^[A-Za-z0-9_]+$/.test(name))).toBe(true);
     expect(summary.criticalOk).toBe(false);
+  });
+
+  it("reports a missing OPS_ALERT_EMAIL without failing criticalOk", () => {
+    const { OPS_ALERT_EMAIL, ...env } = FULL_ENV;
+    void OPS_ALERT_EMAIL;
+    const summary = summarizeConfig(env);
+    expect(summary.criticalOk).toBe(true);
+    expect(group(summary, "opsAlerts")).toMatchObject({ configured: false, missing: ["OPS_ALERT_EMAIL"] });
   });
 });

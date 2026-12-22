@@ -10,6 +10,9 @@ vi.mock("@/lib/billing/reconcile", () => ({ runReconciliation }));
 let stripeConfigured = true;
 vi.mock("@/lib/stripe/client", () => ({ isStripeConfigured: () => stripeConfigured }));
 
+const sendReconcileAlert = vi.fn();
+vi.mock("@/lib/billing/reconcileAlert", () => ({ sendReconcileAlert }));
+
 const { GET } = await import("./route");
 
 const SECRET = "cron-secret-test";
@@ -46,6 +49,7 @@ beforeEach(() => {
   vi.spyOn(console, "warn").mockImplementation(() => {});
   vi.spyOn(console, "log").mockImplementation(() => {});
   runReconciliation.mockResolvedValue(emptyReport());
+  sendReconcileAlert.mockResolvedValue("nothing_to_send");
 });
 
 describe("reconcile-stripe job", () => {
@@ -124,5 +128,14 @@ describe("reconcile-stripe job", () => {
     runReconciliation.mockRejectedValueOnce(new Error("Stripe unavailable"));
     expect((await GET(req())).status).toBe(500);
     expect(loggedEvents(console.error)).toContainEqual(expect.objectContaining({ event: "stripe_reconcile_failed", reason: "load_failed" }));
+  });
+
+  it("hands every completed run's report to the alert email and logs the outcome", async () => {
+    const report = emptyReport({ orphans: [{ kind: "unexpected_price", stripe_subscription_id: "sub_1" }] });
+    runReconciliation.mockResolvedValueOnce(report);
+    sendReconcileAlert.mockResolvedValueOnce("sent");
+    await GET(req());
+    expect(sendReconcileAlert).toHaveBeenCalledWith(report);
+    expect(loggedEvents(console.error)).toContainEqual(expect.objectContaining({ event: "stripe_reconcile_summary", alert_email: "sent" }));
   });
 });
