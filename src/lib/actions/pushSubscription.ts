@@ -2,6 +2,7 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { verifySession } from "@/lib/auth/dal";
+import { isAllowedPushEndpoint, isValidPushKeys } from "@/lib/notifications/pushEndpoint";
 
 type SubscriptionPayload = {
   endpoint: string;
@@ -17,6 +18,13 @@ type SubscriptionPayload = {
  */
 export async function subscribeToPush(payload: SubscriptionPayload): Promise<{ ok: boolean }> {
   const session = await verifySession();
+
+  // L4: the endpoint is a URL the dispatch cron will POST to server-side, so it
+  // must be an https URL on a known browser push service (see pushEndpoint.ts);
+  // the DB CHECK enforces the same rule for the raw REST path.
+  if (!payload || !isAllowedPushEndpoint(payload.endpoint) || !isValidPushKeys(payload.keys)) {
+    return { ok: false };
+  }
 
   // Wrapped in try/catch: createClient() throws synchronously if the
   // URL/key are missing or malformed -- same gap already closed elsewhere.

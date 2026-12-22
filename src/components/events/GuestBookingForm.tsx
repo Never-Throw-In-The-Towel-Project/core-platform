@@ -1,10 +1,14 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { requestGuestBooking } from "@/lib/actions/events";
 import { initialRoutineState } from "@/lib/actions/routineState";
 import { TextField } from "@/components/ui/form";
 import { phoneShapeError } from "@/lib/phone/shape";
+import { TurnstileWidget, TURNSTILE_SITE_KEY, type TurnstileHandle } from "@/components/security/TurnstileWidget";
+
+/** Must match GUEST_BOOKING_TURNSTILE_ACTION in lib/actions/events.ts. */
+const TURNSTILE_ACTION = "guest_booking";
 
 const BTN =
   "border-2 border-foreground px-6 py-3 text-sm font-extrabold uppercase tracking-wide text-foreground transition-colors hover:bg-foreground hover:text-background disabled:opacity-50";
@@ -34,6 +38,16 @@ export function GuestBookingForm({ eventId, slug, isFull }: { eventId: string; s
   const [phone, setPhone] = useState("");
   const [errors, setErrors] = useState<GuestErrors>({});
   const [submitAttempted, setSubmitAttempted] = useState(false);
+  // M5: Cloudflare Turnstile token (single-use; reset after every submit).
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [checkError, setCheckError] = useState<string | null>(null);
+  const turnstileRef = useRef<TurnstileHandle>(null);
+
+  // A Turnstile token is single-use: once a submit has come back (success or
+  // error), it has been spent server-side, so get a fresh challenge.
+  useEffect(() => {
+    if (state !== initialRoutineState) turnstileRef.current?.reset();
+  }, [state]);
 
   // Clear on a successful request (adjust-state-during-render, not an effect).
   const [handled, setHandled] = useState(state);
@@ -68,12 +82,18 @@ export function GuestBookingForm({ eventId, slug, isFull }: { eventId: string; s
       document.getElementById("guest-phone")?.focus();
       return;
     }
+    if (TURNSTILE_SITE_KEY && !turnstileToken) {
+      setCheckError("Please complete the quick check just above the button, or sign in to book.");
+      return;
+    }
+    setCheckError(null);
     const fd = new FormData();
     fd.set("eventId", eventId);
     fd.set("slug", slug);
     fd.set("name", name.trim());
     fd.set("email", email.trim());
     fd.set("phone", phone.trim());
+    if (turnstileToken) fd.set("cf-turnstile-response", turnstileToken);
     action(fd);
   }
 
@@ -132,6 +152,19 @@ export function GuestBookingForm({ eventId, slug, isFull }: { eventId: string; s
             hint="Needed to attend — we use it only to contact you about this event (details and anything to bring), sometimes on WhatsApp. Not a UK number? Start with your country code."
           />
         </div>
+        <TurnstileWidget
+          ref={turnstileRef}
+          action={TURNSTILE_ACTION}
+          onToken={(t) => {
+            setTurnstileToken(t);
+            if (t) setCheckError(null);
+          }}
+        />
+        {checkError && (
+          <p role="alert" className="text-sm text-brand-accent-deep">
+            {checkError}
+          </p>
+        )}
         <button type="submit" disabled={pending} className={`w-full sm:w-auto ${BTN}`}>
           {pending ? "…" : isFull ? "Join the waitlist" : "Book as guest"}
         </button>

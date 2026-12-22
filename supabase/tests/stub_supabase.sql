@@ -77,3 +77,12 @@ create or replace function storage.foldername(name text) returns text[]
 -- Supabase grants schema usage on auth/storage to the platform roles.
 grant usage on schema auth to anon, authenticated, service_role;
 grant usage on schema storage to anon, authenticated, service_role;
+
+-- Supabase's default privileges: every function created by `postgres` in
+-- `public` gets an EXPLICIT execute grant to anon/authenticated/service_role
+-- (on top of Postgres's own PUBLIC grant). `revoke ... from public` therefore
+-- does NOT stop anon calling it over /rest/v1/rpc -- the gap the
+-- anon_security_definer_function_executable advisor flagged on
+-- company_headcount. Mirrored here so the harness sees the same grants prod does.
+alter default privileges for role postgres in schema public
+  grant execute on functions to anon, authenticated, service_role;

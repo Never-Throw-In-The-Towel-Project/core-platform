@@ -84,6 +84,14 @@ const GROUP_DEFS: { key: string; label: string; critical: boolean; vars: string[
     ],
   },
   {
+    // Guest event booking fails closed without these (M5), so it's critical:
+    // an unset key silently turns off guest booking.
+    key: "turnstile",
+    label: "Guest booking bot check (Cloudflare Turnstile)",
+    critical: true,
+    vars: ["NEXT_PUBLIC_TURNSTILE_SITE_KEY", "TURNSTILE_SECRET_KEY"],
+  },
+  {
     key: "sms",
     label: "Support SMS (Twilio)",
     critical: false,
