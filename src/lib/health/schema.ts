@@ -35,6 +35,11 @@ export const SCHEMA_SENTINELS: {
   // The auth Send Email hook's replay guard: if this migration isn't pushed the
   // hook fails open (still sends, logs auth_hook_replay_guard_unavailable).
   { schema: "private", table: "auth_hook_webhook_ids", migration: "20261222180000_auth_hook_replay_guard" },
+  // Ask for Support attach/hourly-cap (M4): if this migration isn't pushed, the
+  // action falls back to a plain insert (no attach, no cap) -- still safe, but
+  // the protection is off until it's applied.
+  { schema: "private", table: "support_alert_log", migration: "20261222000000_security_wave4_pr6" },
+  { schema: "private", table: "support_requests", column: "repeat_count", migration: "20261222000000_security_wave4_pr6" },
 ];
 
 export type SchemaSentinel = (typeof SCHEMA_SENTINELS)[number];

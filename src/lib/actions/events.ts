@@ -3,12 +3,14 @@
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { headers } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { fetchAllRows } from "@/lib/supabase/fetchAll";
 import { verifySession, getProfile } from "@/lib/auth/dal";
 import { signBookingToken, verifyBookingToken } from "@/lib/events/guestToken";
 import { sendGuestBookingConfirmEmail } from "@/lib/events/guestEmail";
+import { clientIpFrom, verifyTurnstileToken } from "@/lib/security/turnstile";
 import { formatEventWhen } from "@/lib/events/format";
 import { type RoutineActionState } from "./routineState";
 import { type EventFormState } from "./eventFormState";
@@ -914,6 +916,9 @@ const GuestBookingSchema = z.object({
   }),
 });
 
+/** Must match TURNSTILE_ACTION in components/events/GuestBookingForm.tsx. */
+const GUEST_BOOKING_TURNSTILE_ACTION = "guest_booking";
+
 export async function requestGuestBooking(
   _prev: RoutineActionState,
   formData: FormData
@@ -937,6 +942,33 @@ export async function requestGuestBooking(
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL;
   if (!siteUrl) {
     return { status: "error", message: "Guest booking isn’t available right now — please sign in to book." };
+  }
+
+  // M5: this public form makes us send an email to whatever address is typed,
+  // so it must not be scriptable. Verify the Cloudflare Turnstile token
+  // server-side BEFORE any DB work or email. Fails closed (see turnstile.ts):
+  // unconfigured / missing / rejected / unreachable all refuse, pointing the
+  // guest at signing in, which always works. The per-email resend throttle and
+  // per-event cap below stay as the second line.
+  let remoteIp: string | null = null;
+  try {
+    remoteIp = clientIpFrom(await headers());
+  } catch {
+    remoteIp = null;
+  }
+  const check = await verifyTurnstileToken(formData.get("cf-turnstile-response"), {
+    expectedAction: GUEST_BOOKING_TURNSTILE_ACTION,
+    remoteIp,
+  });
+  if (!check.ok) {
+    if (check.reason === "not_configured") {
+      console.error("[events] guest booking refused: TURNSTILE_SECRET_KEY is not set");
+      return { status: "error", message: "Guest booking isn’t available right now — please sign in to book." };
+    }
+    if (check.reason === "unavailable") {
+      return { status: "error", message: "We couldn’t check this request just now — please try again, or sign in to book." };
+    }
+    return { status: "error", message: "Please complete the quick check and try again." };
   }
 
   try {
@@ -981,7 +1013,6 @@ export async function requestGuestBooking(
       .maybeSingle();
 
     let bookingId: string;
-    let guestName: string;
     const newlyInserted = !existing;
     if (existing) {
       if (existing.status === "confirmed" || existing.status === "waitlisted") {
@@ -1008,7 +1039,6 @@ export async function requestGuestBooking(
         return { status: "success", message: "Almost there — check your email to confirm your spot." };
       }
       bookingId = existing.id as string;
-      guestName = (existing.guest_name as string | null) ?? name;
     } else {
       const { data: inserted, error } = await admin
         .from("event_bookings")
@@ -1017,7 +1047,6 @@ export async function requestGuestBooking(
         .single();
       if (error || !inserted) return { status: "error", message: "Couldn’t start your booking. Please try again." };
       bookingId = inserted.id as string;
-      guestName = name;
     }
 
     const token = await signBookingToken(bookingId);
@@ -1039,7 +1068,6 @@ export async function requestGuestBooking(
 
     const sent = await sendGuestBookingConfirmEmail({
       toEmail: parsed.data.email,
-      guestName,
       eventTitle: ev.title as string,
       eventWhen: formatEventWhen(ev.starts_at as string, ev.ends_at as string | null),
       confirmUrl: confirmUrl.toString(),

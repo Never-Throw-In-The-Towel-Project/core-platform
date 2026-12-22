@@ -1,6 +1,7 @@
 import "server-only";
 import webpush from "web-push";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { isAllowedPushEndpoint } from "@/lib/notifications/pushEndpoint";
 
 let configured = false;
 let loggedMisconfig = false;
@@ -66,6 +67,14 @@ export async function sendPushToSubscription(
   payload: PushPayload
 ): Promise<void> {
   if (!isPushConfigured()) return; // web push not configured -> no-op, never crash the cron
+
+  // L4 defence in depth: never make a server-side request to an endpoint that
+  // isn't a known push service, even if one somehow got stored (the action and
+  // the DB CHECK both refuse them). Skipped, not deleted -- logging is enough.
+  if (!isAllowedPushEndpoint(subscription.endpoint)) {
+    console.error(`[sendPush] refusing non-allowlisted push endpoint for subscription ${subscription.id}`);
+    return;
+  }
 
   try {
     await webpush.sendNotification(

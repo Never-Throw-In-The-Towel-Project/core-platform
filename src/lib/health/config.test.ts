@@ -26,6 +26,8 @@ const FULL_ENV: Record<string, string> = {
   STRIPE_WEBHOOK_SECRET: "whsec_x",
   STRIPE_PRICE_PRO_MONTHLY: "price_monthly",
   STRIPE_PRICE_PRO_ANNUAL: "price_annual",
+  NEXT_PUBLIC_TURNSTILE_SITE_KEY: "0x4AAAAAAA",
+  TURNSTILE_SECRET_KEY: "0x4AAAAAAA-secret",
   GOOGLE_CHAT_ALERT_WEBHOOK_URL: "https://chat.googleapis.com/v1/spaces/x/messages",
 };
 
@@ -108,6 +110,14 @@ describe("summarizeConfig", () => {
     // value. The point is that a value (with spaces/punctuation) never appears.
     expect(allMissing.every((name) => /^[A-Za-z0-9_]+$/.test(name))).toBe(true);
     expect(summary.criticalOk).toBe(false);
+  });
+
+  it("treats the Turnstile keys as critical -- guest booking fails closed without them (M5)", () => {
+    const { TURNSTILE_SECRET_KEY: _t, ...env } = FULL_ENV;
+    void _t;
+    const summary = summarizeConfig(env);
+    expect(summary.criticalOk).toBe(false);
+    expect(group(summary, "turnstile").missing).toEqual(["TURNSTILE_SECRET_KEY"]);
   });
 
   it("reports a missing GOOGLE_CHAT_ALERT_WEBHOOK_URL without failing criticalOk", () => {

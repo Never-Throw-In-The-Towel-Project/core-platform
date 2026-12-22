@@ -43,6 +43,9 @@ describe("E15 security headers", () => {
     expect(csp).toMatch(/img-src[^;]*https:\/\/i\.vimeocdn\.com/);
     expect(csp).toMatch(/frame-src[^;]*https:\/\/player\.vimeo\.com/);
     expect(csp).toMatch(/frame-src[^;]*https:\/\/www\.youtube\.com/);
+    // M5: Cloudflare Turnstile script + challenge iframe.
+    expect(csp).toMatch(/script-src[^;]*https:\/\/challenges\.cloudflare\.com/);
+    expect(csp).toMatch(/frame-src[^;]*https:\/\/challenges\.cloudflare\.com/);
   });
 
   it("degrades gracefully when the Supabase URL is absent", () => {

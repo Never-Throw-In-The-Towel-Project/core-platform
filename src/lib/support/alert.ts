@@ -49,10 +49,30 @@ export interface EscalationResult {
   email: ChannelResult;
 }
 
+/** Who an alert was sent to (finding M4). `company` is the company's own
+ *  support contact; `fallback` is the NTITT fallback contact, used when the
+ *  company's contact has already had COMPANY_ALERTS_PER_HOUR alerts this hour. */
+export type AlertRoute = "company" | "fallback";
+
+/** Why an alert went out: a new request, or a repeat within the attach window
+ *  that RAISED the urgency of the still-open request. */
+export type AlertKind = "initial" | "urgency_raised";
+
 export interface DeliveryStatus {
   sms: ChannelResult;
   email: ChannelResult;
+  route?: AlertRoute;
+  kind?: AlertKind;
   escalation?: EscalationResult;
+  /** Earlier dispatches for the same request (an urgency-raised re-alert
+   *  replaces sms/email above so the Twilio status callback tracks the latest
+   *  message; the superseded ones are kept here for the record). */
+  previous?: Array<Pick<DeliveryStatus, "sms" | "email" | "route" | "kind">>;
+}
+
+export interface DispatchOptions {
+  route?: AlertRoute;
+  kind?: AlertKind;
 }
 
 const URGENCY_LABEL: Record<SupportUrgency, string> = {
@@ -69,19 +89,87 @@ const URGENCY_LABEL: Record<SupportUrgency, string> = {
 // monitor-support-response-time remains the final backstop.
 const TWILIO_SEND_TIMEOUT_MS = 8000;
 
-export async function dispatchSupportAlert(input: SupportAlertInput): Promise<DeliveryStatus> {
-  const ackUrl = await buildAckUrl(input.requestId);
-  const [sms, email] = await Promise.all([sendSms(input, ackUrl), sendEmail(input, ackUrl)]);
+export async function dispatchSupportAlert(
+  input: SupportAlertInput,
+  opts: DispatchOptions = {}
+): Promise<DeliveryStatus> {
+  const kind: AlertKind = opts.kind ?? "initial";
+  const fallback = fallbackContact();
+  // Route to the NTITT fallback only when it is actually configured -- an alert
+  // is never dropped because a rate cap pointed it at an empty address.
+  const route: AlertRoute = opts.route === "fallback" && fallback.configured ? "fallback" : "company";
 
-  const status: DeliveryStatus = { sms, email };
+  const ackUrl = await buildAckUrl(input.requestId);
+  const prefix = alertPrefix(input, route, kind);
+  const target = route === "fallback" ? withFallbackContact(input) : input;
+  const text = prefix ? `${prefix} ${buildMessageBody(input, ackUrl)}` : undefined;
+
+  const [sms, email] = await Promise.all([
+    sendSms(target, ackUrl, text),
+    sendEmail(target, ackUrl, {
+      bodyOverride: text,
+      ...(route === "fallback" ? { escalationLabel: ROUTED_TO_FALLBACK_LABEL } : {}),
+      ...(kind === "urgency_raised" ? { update: true } : {}),
+    }),
+  ]);
+
+  const status: DeliveryStatus = { sms, email, route, kind };
 
   // Both channels attempted-and-failed (or neither configured) at dispatch
-  // time -- don't wait for the async Twilio callback, escalate now.
+  // time -- don't wait for the async Twilio callback, escalate now. For a
+  // company-routed alert that means the NTITT fallback; for a fallback-routed
+  // one it means the company's own contact after all (never nobody).
   if (!sms.ok && !email.ok) {
-    status.escalation = await escalateSupportRequest(input, "dispatch_failed");
+    status.escalation =
+      route === "fallback"
+        ? await escalateToCompanyContact(input, ackUrl)
+        : await escalateSupportRequest(input, "dispatch_failed");
   }
 
   return status;
+}
+
+const ROUTED_TO_FALLBACK_LABEL =
+  "this company's support contact has already had several Ask for Support alerts in the last hour, so this one has come to NTITT";
+
+function alertPrefix(input: SupportAlertInput, route: AlertRoute, kind: AlertKind): string | null {
+  const parts: string[] = [];
+  if (route === "fallback") parts.push(`ROUTED TO NTITT -- ${input.company.name}: ${ROUTED_TO_FALLBACK_LABEL}.`);
+  if (kind === "urgency_raised") {
+    parts.push(`UPDATE -- the person who asked for support a few minutes ago has raised it to: ${URGENCY_LABEL[input.urgency]}.`);
+  }
+  return parts.length ? parts.join(" ") : null;
+}
+
+function fallbackContact(): { phone: string | null; email: string | null; configured: boolean } {
+  const phone = process.env.NTITT_FALLBACK_CONTACT_PHONE?.trim() || null;
+  const email = process.env.NTITT_FALLBACK_CONTACT_EMAIL?.trim() || null;
+  return { phone, email, configured: Boolean(phone || email) };
+}
+
+function withFallbackContact(input: SupportAlertInput): SupportAlertInput {
+  const { phone, email } = fallbackContact();
+  return {
+    ...input,
+    company: {
+      ...input.company,
+      support_contact_phone: phone,
+      support_contact_email: email,
+      support_contact_name: "NTITT (escalation)",
+    },
+  };
+}
+
+/** Last resort for a fallback-routed alert whose NTITT delivery failed on every
+ *  channel: page the company's own contact after all, above the hourly cap. */
+async function escalateToCompanyContact(input: SupportAlertInput, ackUrl: string): Promise<EscalationResult> {
+  const label = "the NTITT fallback contact could not be reached";
+  const body = `ESCALATION -- ${input.company.name}: ${label}. ${buildMessageBody(input, ackUrl)}`;
+  const [sms, email] = await Promise.all([
+    sendSms(input, ackUrl, body),
+    sendEmail(input, ackUrl, { bodyOverride: body, escalationLabel: label }),
+  ]);
+  return { reason: "dispatch_failed", escalatedAt: new Date().toISOString(), sms, email };
 }
 
 /**
@@ -93,9 +181,16 @@ export async function dispatchSupportAlert(input: SupportAlertInput): Promise<De
  */
 export async function escalateOnDeliveryFailureIfNeeded(
   input: SupportAlertInput,
-  emailWasOk: boolean
+  emailWasOk: boolean,
+  route: AlertRoute = "company"
 ): Promise<EscalationResult | null> {
   if (emailWasOk) return null;
+  // A fallback-routed alert that failed to deliver goes to the company's own
+  // contact -- re-sending to the NTITT number that just failed helps nobody.
+  if (route === "fallback") {
+    const result = await escalateToCompanyContact(input, await buildAckUrl(input.requestId));
+    return { ...result, reason: "delivery_failed" };
+  }
   return escalateSupportRequest(input, "delivery_failed");
 }
 
@@ -109,18 +204,7 @@ async function escalateSupportRequest(
   input: SupportAlertInput,
   reason: EscalationResult["reason"]
 ): Promise<EscalationResult> {
-  const fallbackPhone = process.env.NTITT_FALLBACK_CONTACT_PHONE;
-  const fallbackEmail = process.env.NTITT_FALLBACK_CONTACT_EMAIL;
-
-  const escalationInput: SupportAlertInput = {
-    ...input,
-    company: {
-      ...input.company,
-      support_contact_phone: fallbackPhone ?? null,
-      support_contact_email: fallbackEmail ?? null,
-      support_contact_name: "NTITT (escalation)",
-    },
-  };
+  const escalationInput = withFallbackContact(input);
 
   const reasonLabel: Record<EscalationResult["reason"], string> = {
     dispatch_failed: "the company's contact could not be reached (send failed)",
@@ -195,7 +279,7 @@ async function sendSms(
 async function sendEmail(
   input: SupportAlertInput,
   ackUrl: string,
-  opts?: { bodyOverride?: string; escalationLabel?: string }
+  opts?: { bodyOverride?: string; escalationLabel?: string; update?: boolean }
 ): Promise<ChannelResult> {
   const now = new Date().toISOString();
   const { support_contact_email, support_contact_name } = input.company;
@@ -207,11 +291,11 @@ async function sendEmail(
   // Plaintext stays identical to the SMS body (parity + reliable fallback); the
   // HTML is the branded version built from the same structured fields.
   const text = opts?.bodyOverride ?? buildMessageBody(input, ackUrl);
-  const { html } = buildSupportAlertEmail(input, ackUrl, opts?.escalationLabel);
+  const { html } = buildSupportAlertEmail(input, ackUrl, opts?.escalationLabel, opts?.update);
 
   const res = await sendBrandedEmail({
     to: [{ email: support_contact_email, name: support_contact_name ?? undefined }],
-    subject: `${opts?.escalationLabel ? "ESCALATION — " : ""}Ask for Support: ${input.company.name} — ${URGENCY_LABEL[input.urgency]}`,
+    subject: `${opts?.escalationLabel ? "ESCALATION — " : ""}${opts?.update ? "UPDATE — " : ""}Ask for Support: ${input.company.name} — ${URGENCY_LABEL[input.urgency]}`,
     html,
     text,
   });
@@ -227,7 +311,8 @@ async function sendEmail(
 function buildSupportAlertEmail(
   input: SupportAlertInput,
   ackUrl: string,
-  escalationLabel?: string
+  escalationLabel?: string,
+  update?: boolean
 ): { html: string } {
   const who = input.contactDisplayName?.trim() || "Someone (chose to stay anonymous)";
   const details: { label: string; value: string }[] = [
@@ -240,9 +325,14 @@ function buildSupportAlertEmail(
   const { html } = renderBrandedEmail({
     preheader: `${input.company.name} — ${URGENCY_LABEL[input.urgency]}`,
     heading: escalationLabel ? "Escalation — someone needs support" : "Someone’s asked for support",
-    paragraphs: escalationLabel
-      ? [`${escalationLabel}. Please reach out now.`]
-      : ["Someone has asked for support. Please reach out as soon as you can."],
+    paragraphs: [
+      ...(escalationLabel
+        ? [`${escalationLabel}. Please reach out now.`]
+        : ["Someone has asked for support. Please reach out as soon as you can."]),
+      ...(update
+        ? ["Update: they asked again a few minutes later and raised the urgency. This is the same request, not a new person."]
+        : []),
+    ],
     details,
     ...(ackUrl ? { button: { label: "I’ve got this — mark handled", url: ackUrl } } : {}),
     signoff: null,

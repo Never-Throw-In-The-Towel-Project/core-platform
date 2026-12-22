@@ -51,7 +51,9 @@ export function buildContentSecurityPolicy(): string {
     // 'unsafe-inline' with a per-request nonce + 'strict-dynamic' (which then
     // makes browsers ignore 'unsafe-inline'). Inline STYLES stay allowed:
     // React injects them pervasively and they are far lower risk than scripts.
-    `script-src ${join("'self'", "'unsafe-inline'")}`,
+    // challenges.cloudflare.com: the Turnstile bot check on the guest booking
+    // form (M5) loads its api.js from there.
+    `script-src ${join("'self'", "'unsafe-inline'", "https://challenges.cloudflare.com")}`,
     `style-src ${join("'self'", "'unsafe-inline'")}`,
     // Posters/thumbnails: Supabase Storage, the Vimeo CDN, YouTube thumbnails.
     `img-src ${join("'self'", "data:", "blob:", "https://i.vimeocdn.com", "https://i.ytimg.com", "https://img.youtube.com", sb)}`,
@@ -61,8 +63,9 @@ export function buildContentSecurityPolicy(): string {
     // XHR / fetch / WebSocket: self + Supabase REST/Storage (https) + Realtime (wss).
     // Twilio/Brevo/Vimeo APIs are server-side only, so they are NOT needed here.
     `connect-src ${join("'self'", sb, sbWs)}`,
-    // Embedded players: the member watch page (Vimeo) and YouTube embeds.
-    `frame-src ${join("https://player.vimeo.com", "https://www.youtube.com", "https://www.youtube-nocookie.com")}`,
+    // Embedded players: the member watch page (Vimeo) and YouTube embeds; the
+    // Turnstile challenge iframe (M5).
+    `frame-src ${join("https://player.vimeo.com", "https://www.youtube.com", "https://www.youtube-nocookie.com", "https://challenges.cloudflare.com")}`,
     // The push-notification service worker.
     `worker-src ${join("'self'", "blob:")}`,
     `manifest-src 'self'`,

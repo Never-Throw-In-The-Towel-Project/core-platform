@@ -21,8 +21,8 @@ begin
     raise exception 'RLS disabled on % public/private table(s)', missing;
   end if;
   select count(*) into total from pg_tables where schemaname in ('public','private');
-  if total <> 49 then
-    raise exception 'expected 49 public+private tables (30+19), found %', total;
+  if total <> 50 then
+    raise exception 'expected 50 public+private tables (30+20), found %', total;
   end if;
   raise notice 'PASS  1  RLS enabled on all % public/private tables', total;
 end
@@ -3510,6 +3510,303 @@ begin
 end
 $$;
 reset role;
+
+-- ---------------------------------------------------------------------------
+-- 41  Security Wave 4 PR 6 (migration 20261222000000_security_wave4_pr6).
+-- ---------------------------------------------------------------------------
+
+-- 41a M4: a member can no longer UPDATE their own support request (they could
+--     mark it 'contacted' or fake delivery_status.escalation and silence the
+--     monitor cron). They can still read and file their own; the KPI trigger
+--     still fires for a member insert even with EXECUTE revoked on it.
+do $$
+begin
+  if has_table_privilege('authenticated', 'private.support_requests', 'UPDATE') then
+    raise exception 'FAIL M4: authenticated still holds UPDATE on private.support_requests';
+  end if;
+  if not has_table_privilege('authenticated', 'private.support_requests', 'SELECT')
+     or not has_table_privilege('authenticated', 'private.support_requests', 'INSERT') then
+    raise exception 'FAIL M4: authenticated lost SELECT/INSERT on private.support_requests';
+  end if;
+end
+$$;
+select set_config('request.jwt.claim.sub', 'a0000000-0000-0000-0000-00000000000a', false);
+create temp table _m4_before as
+  select coalesce((select total_count from public.company_support_counts
+                    where company_id = 'aaaaaaaa-0000-0000-0000-000000000001'), 0) as n;
+grant select on _m4_before to authenticated;
+set role authenticated;
+do $$
+declare v_id uuid; v_after int; v_before int;
+begin
+  select n into v_before from _m4_before;
+  insert into private.support_requests (user_id, company_id, urgency)
+    values ('a0000000-0000-0000-0000-00000000000a', 'aaaaaaaa-0000-0000-0000-000000000001', 'check_in')
+    returning id into v_id;
+  begin
+    update private.support_requests set status = 'contacted' where id = v_id;
+    raise exception 'FAIL M4: a member marked their own support request contacted';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    update private.support_requests set delivery_status = '{"escalation":{"reason":"fake"}}' where id = v_id;
+    raise exception 'FAIL M4: a member rewrote delivery_status';
+  exception when insufficient_privilege then null;
+  end;
+  if not exists (select 1 from private.support_requests where id = v_id) then
+    raise exception 'FAIL M4: a member cannot read their own support request';
+  end if;
+  reset role;
+  select total_count into v_after from public.company_support_counts
+    where company_id = 'aaaaaaaa-0000-0000-0000-000000000001';
+  if v_after is distinct from v_before + 1 then
+    raise exception 'FAIL advisors: increment_support_count did not fire for a member insert (% -> %)', v_before, v_after;
+  end if;
+  raise notice 'PASS  41a M4: member has no UPDATE on support_requests (status/delivery_status locked); read+insert kept; KPI trigger still fires';
+end
+$$;
+reset role;
+select set_config('request.jwt.claim.sub', '', false);
+
+-- 41b M4: record_support_request -- atomic attach-or-insert, service_role only.
+set role authenticated;
+do $$
+begin
+  begin
+    perform * from private.record_support_request(
+      'a0000000-0000-0000-0000-00000000000a', 'aaaaaaaa-0000-0000-0000-000000000001', null, 'urgent', null, 10);
+    raise exception 'FAIL M4: a member can call record_support_request';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform private.claim_support_alert_route(gen_random_uuid(), 'aaaaaaaa-0000-0000-0000-000000000001', 'initial', true, 3);
+    raise exception 'FAIL M4: a member can call claim_support_alert_route';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform 1 from private.support_alert_log;
+    raise exception 'FAIL M4: a member can read support_alert_log';
+  exception when insufficient_privilege then null;
+  end;
+end
+$$;
+reset role;
+
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('e9000000-0000-0000-0000-000000000001', 'm4-flood@a.test', '{"display_name":"m4"}'::jsonb);
+update public.profiles set company_id = 'aaaaaaaa-0000-0000-0000-000000000001'
+  where id = 'e9000000-0000-0000-0000-000000000001';
+
+set role service_role;
+do $$
+declare
+  u constant uuid := 'e9000000-0000-0000-0000-000000000001';
+  c constant uuid := 'aaaaaaaa-0000-0000-0000-000000000001';
+  r1 record; r2 record; r3 record; r4 record; r5 record;
+  v_rows int; v_repeats int; v_urgency public.support_urgency; v_method text;
+  kpi_before int; kpi_after int;
+begin
+  reset role;
+  select coalesce((select total_count from public.company_support_counts where company_id = c), 0) into kpi_before;
+  set role service_role;
+
+  -- First submit: a new request.
+  select * into r1 from private.record_support_request(u, c, 'Sam', 'check_in', 'call me', 10);
+  if r1.attached or r1.urgency_raised or r1.urgency <> 'check_in' then
+    raise exception 'FAIL M4: first submit was not a fresh request (%)', r1;
+  end if;
+
+  -- Same urgency within the window: attached, no new row, nothing raised.
+  select * into r2 from private.record_support_request(u, c, 'Sam', 'check_in', null, 10);
+  if r2.request_id <> r1.request_id or not r2.attached or r2.urgency_raised then
+    raise exception 'FAIL M4: a repeat within 10 min was not attached to the open request (%)', r2;
+  end if;
+
+  -- Higher urgency within the window: attached AND flagged as raised.
+  select * into r3 from private.record_support_request(u, c, 'Sam', 'urgent', 'text me', 10);
+  if r3.request_id <> r1.request_id or not r3.attached or not r3.urgency_raised or r3.urgency <> 'urgent' then
+    raise exception 'FAIL M4: a raised-urgency repeat was not attached + flagged (%)', r3;
+  end if;
+
+  -- Lower urgency never lowers it.
+  select * into r4 from private.record_support_request(u, c, 'Sam', 'check_in', null, 10);
+  if r4.urgency_raised or r4.urgency <> 'urgent' then
+    raise exception 'FAIL M4: a lower-urgency repeat changed the request (%)', r4;
+  end if;
+
+  select count(*), max(repeat_count), max(urgency), max(contact_method)
+    into v_rows, v_repeats, v_urgency, v_method
+    from private.support_requests where user_id = u;
+  if v_rows <> 1 or v_repeats <> 3 or v_urgency <> 'urgent' or v_method <> 'text me' then
+    raise exception 'FAIL M4: attach bookkeeping wrong (rows=% repeats=% urgency=% method=%)', v_rows, v_repeats, v_urgency, v_method;
+  end if;
+  reset role;
+  select total_count into kpi_after from public.company_support_counts where company_id = c;
+  set role service_role;
+  if kpi_after <> kpi_before + 1 then
+    raise exception 'FAIL M4: attached repeats bumped the support KPI (% -> %)', kpi_before, kpi_after;
+  end if;
+
+  -- Once the open request is outside the window, a submit is a NEW request.
+  reset role;
+  update private.support_requests set created_at = now() - interval '11 minutes' where id = r1.request_id;
+  set role service_role;
+  select * into r5 from private.record_support_request(u, c, 'Sam', 'check_in', null, 10);
+  if r5.attached or r5.request_id = r1.request_id then
+    raise exception 'FAIL M4: a submit after the window was attached to the old request';
+  end if;
+
+  -- Once the open request is handled, a submit is a NEW request (never swallowed).
+  reset role;
+  update private.support_requests set status = 'contacted' where id = r5.request_id;
+  set role service_role;
+  select * into r5 from private.record_support_request(u, c, null, 'talk_today', null, 10);
+  if r5.attached then
+    raise exception 'FAIL M4: a submit after the request was handled was attached to it';
+  end if;
+
+  -- A bad argument is refused rather than guessed at.
+  begin
+    perform * from private.record_support_request(u, c, null, 'urgent', null, 600);
+    raise exception 'FAIL M4: accepted an attach window of 600 minutes';
+  exception when invalid_parameter_value then null;
+  end;
+
+  raise notice 'PASS  41b M4: record_support_request attaches repeats within 10 min (urgency only rises, no extra row/KPI), new request after window or once handled; service_role only';
+end
+$$;
+
+-- 41c M4: claim_support_alert_route -- above 3 company alerts an hour, route to
+--     the NTITT fallback (only if configured); every claim is logged.
+do $$
+declare
+  c constant uuid := 'aaaaaaaa-0000-0000-0000-000000000001';
+  req uuid;
+  routes text[] := '{}';
+  r text;
+  i int;
+begin
+  select id into req from private.support_requests where company_id = c limit 1;
+  for i in 1..4 loop
+    routes := routes || private.claim_support_alert_route(req, c, 'initial', true, 3);
+  end loop;
+  if routes <> array['company','company','company','fallback'] then
+    raise exception 'FAIL M4: hourly cap routed %', routes;
+  end if;
+  -- No fallback configured: the company contact still gets it (never nobody).
+  r := private.claim_support_alert_route(req, c, 'urgency_raised', false, 3);
+  if r <> 'company' then raise exception 'FAIL M4: with no fallback the alert routed to %', r; end if;
+  -- A different company has its own budget.
+  r := private.claim_support_alert_route(req, 'bbbbbbbb-0000-0000-0000-000000000002', 'initial', true, 3);
+  if r <> 'company' then raise exception 'FAIL M4: another company inherited the cap (%)', r; end if;
+  -- Alerts older than an hour don't count.
+  reset role;
+  update private.support_alert_log set created_at = now() - interval '61 minutes' where company_id = c;
+  set role service_role;
+  r := private.claim_support_alert_route(req, c, 'initial', true, 3);
+  if r <> 'company' then raise exception 'FAIL M4: hour-old alerts still counted (%)', r; end if;
+  raise notice 'PASS  41c M4: claim_support_alert_route: 4th company alert in an hour -> fallback; no fallback -> company; per company; 1h window';
+end
+$$;
+reset role;
+
+-- 41d L4: push_subscriptions only accepts https endpoints on known push services
+--     (same cases as src/lib/notifications/pushEndpoint.test.ts).
+do $$
+declare
+  u constant uuid := 'a0000000-0000-0000-0000-00000000000a';
+  k_p256 constant text := 'B' || repeat('A', 86);
+  k_auth constant text := repeat('A', 22);
+  e text;
+  allowed text[] := array[
+    'https://fcm.googleapis.com/fcm/send/dXk3abc:APA91bHq_x-y',
+    'https://fcm.googleapis.com/wp/dXk3abc',
+    'https://updates.push.services.mozilla.com/wpush/v2/gAAAAABk',
+    'https://web.push.apple.com/QGuQyavXutnMH8',
+    'https://wns2-par02p.notify.windows.com/w/?token=BQYAAAB'];
+  rejected text[] := array[
+    'http://fcm.googleapis.com/fcm/send/abc',
+    'https://169.254.169.254/latest/meta-data/',
+    'https://localhost/push',
+    'https://evil.example/fcm.googleapis.com/',
+    'https://fcm.googleapis.com.evil.example/x',
+    'https://evilfcm.googleapis.com/x',
+    'https://push.apple.com/x',
+    'https://evilpush.apple.com.example/x',
+    'https://notify.windows.com.evil/x',
+    'https://fcm.googleapis.com:8443/x',
+    'https://user:pw@fcm.googleapis.com/x',
+    'https://FCM.googleapis.com/x',
+    'https://fcm.googleapis.com',
+    'https://fcm.googleapis.com?x=1',
+    'https://fcm.googleapis.com/a b',
+    'https://fcm.googleapis.com/a' || chr(9) || 'b',
+    'https://fcm.googleapis.com/' || chr(233),
+    'https://fcm.googleapis.com/' || repeat('a', 1024),
+    ''];
+begin
+  foreach e in array allowed loop
+    begin
+      insert into public.push_subscriptions (user_id, endpoint, p256dh, auth) values (u, e, k_p256, k_auth);
+    exception when check_violation then
+      raise exception 'FAIL L4: a real push endpoint was refused: %', e;
+    end;
+  end loop;
+  foreach e in array rejected loop
+    begin
+      insert into public.push_subscriptions (user_id, endpoint, p256dh, auth) values (u, e, k_p256, k_auth);
+      raise exception 'FAIL L4: a non-push-service endpoint was stored: %', e;
+    exception when check_violation then null;
+    end;
+  end loop;
+  begin
+    insert into public.push_subscriptions (user_id, endpoint, p256dh, auth)
+      values (u, 'https://fcm.googleapis.com/fcm/send/keys', repeat('x', 5000), 'y');
+    raise exception 'FAIL L4: malformed push keys were stored';
+  exception when check_violation then null;
+  end;
+  delete from public.push_subscriptions where user_id = u;
+  raise notice 'PASS  41d L4: push_subscriptions CHECK allows only https endpoints on known push services + well-formed keys';
+end
+$$;
+
+-- 41e Advisors: every function in public/private pins search_path; no trigger
+--     function is callable by anon/authenticated; company_headcount is not
+--     callable by anon (members keep it for the k-anon policies).
+do $$
+declare bad text;
+begin
+  select string_agg(n.nspname || '.' || p.proname, ', ') into bad
+    from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+   where n.nspname in ('public', 'private')
+     -- extension-owned functions (the harness installs pgcrypto into public)
+     -- aren't ours to alter; Supabase keeps extensions in their own schema.
+     and not exists (select 1 from pg_depend d
+                      where d.classid = 'pg_proc'::regclass and d.objid = p.oid and d.deptype = 'e')
+     and not exists (select 1 from unnest(coalesce(p.proconfig, '{}')) cfg where cfg like 'search_path=%');
+  if bad is not null then
+    raise exception 'FAIL advisors: function(s) without a fixed search_path: %', bad;
+  end if;
+
+  select string_agg(n.nspname || '.' || p.proname || ' (' || r.rolname || ')', ', ') into bad
+    from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+    cross join (values ('anon'), ('authenticated')) r(rolname)
+   where n.nspname in ('public', 'private')
+     and p.prorettype = 'trigger'::regtype
+     and has_function_privilege(r.rolname, p.oid, 'EXECUTE');
+  if bad is not null then
+    raise exception 'FAIL advisors: trigger function(s) executable over the API: %', bad;
+  end if;
+
+  if has_function_privilege('anon', 'public.company_headcount(uuid)', 'EXECUTE') then
+    raise exception 'FAIL advisors: anon can execute company_headcount';
+  end if;
+  if not has_function_privilege('authenticated', 'public.company_headcount(uuid)', 'EXECUTE') then
+    raise exception 'FAIL advisors: members lost company_headcount (k-anon policies need it)';
+  end if;
+  raise notice 'PASS  41e advisors: search_path pinned everywhere; trigger fns not API-callable; company_headcount not anon-callable';
+end
+$$;
 
 \echo ''
 \echo 'ALL ASSERTIONS PASSED'

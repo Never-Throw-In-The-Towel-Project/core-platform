@@ -123,7 +123,10 @@ Silently degrade but disable a launch-critical feature: `CRON_SECRET` (all jobs
 unset means auth emails fall back to Supabase's default "powered by Supabase"
 sender; the hook must ALSO be enabled on the Supabase project, see
 `docs/POST_MERGE_PROD_CHECKLIST.md`), Twilio trio (support SMS),
-`NTITT_FALLBACK_CONTACT_PHONE` / `_EMAIL` (the "nobody responded" safety net).
+`NTITT_FALLBACK_CONTACT_PHONE` / `_EMAIL` (the "nobody responded" safety net, and
+where a company's 4th+ support alert in an hour goes), `NEXT_PUBLIC_TURNSTILE_SITE_KEY`
+/ `TURNSTILE_SECRET_KEY` (guest event booking bot check — guest booking is refused
+until both are set).
 Feature-optional: `ANTHROPIC_API_KEY` / `ANTHROPIC_MODEL` (AI Studio assist),
 `HELPLINE_NUMBER` (defaults to Samaritans), `NEXT_PUBLIC_APP_ROOT_DOMAIN`.
 

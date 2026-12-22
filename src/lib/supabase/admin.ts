@@ -12,6 +12,11 @@ import { createClient as createSupabaseClient } from "@supabase/supabase-js";
  *   - the 90-day PDF report generator
  *   - the support-request alert dispatcher, ONLY to read the company's
  *     support_contact_* routing info, never another user's request content
+ *   - Ask for Support recording/routing (lib/actions/support.ts, M4): the
+ *     service-role-only private.record_support_request /
+ *     claim_support_alert_route functions and the delivery_status write, with
+ *     user_id/company_id taken from the caller's verified profile -- members
+ *     have no UPDATE on support_requests, by design
  *
  * Do not use this client inside a Server Action or page that runs on behalf
  * of a specific end user's request — use lib/supabase/server.ts there so

@@ -202,8 +202,10 @@ export function AskForSupport({
                     Thanks for reaching out.
                   </h2>
                   <p className="text-sm text-muted">
-                    Someone will be in touch. If this is urgent right now, please call{" "}
-                    <HelplineNumber label={helplineNumber} />.
+                    {state.attached
+                      ? "You asked a few minutes ago, so we’ve added this to that request — it’s still open and someone will be in touch."
+                      : "Someone will be in touch."}{" "}
+                    If this is urgent right now, please call <HelplineNumber label={helplineNumber} />.
                   </p>
                   <button
                     type="button"

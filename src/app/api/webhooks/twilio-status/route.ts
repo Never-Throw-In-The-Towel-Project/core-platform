@@ -73,7 +73,8 @@ export async function POST(request: NextRequest) {
           urgency: match.urgency,
           contactMethod: match.contact_method,
         },
-        updatedDeliveryStatus.email?.ok === true
+        updatedDeliveryStatus.email?.ok === true,
+        updatedDeliveryStatus.route === "fallback" ? "fallback" : "company"
       );
 
       if (escalation) {

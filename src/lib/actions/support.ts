@@ -5,8 +5,14 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getProfile } from "@/lib/auth/dal";
-import { dispatchSupportAlert, verifyAckToken } from "@/lib/support/alert";
-import type { Company } from "@/types/database";
+import {
+  dispatchSupportAlert,
+  verifyAckToken,
+  type AlertKind,
+  type AlertRoute,
+  type DeliveryStatus,
+} from "@/lib/support/alert";
+import type { Company, SupportUrgency } from "@/types/database";
 
 const SupportRequestSchema = z.object({
   stayAnonymous: z.boolean(),
@@ -15,22 +21,137 @@ const SupportRequestSchema = z.object({
   contactMethod: z.string().max(200).optional(),
 });
 
-// Short-cooldown window for collapsing duplicate support requests (finding E4).
-// Within this window, a second submit from the SAME user while they already
-// have an open ('new') request collapses into that request -- we don't create a
-// second row and we don't re-page the company's first-aider. It's short on
-// purpose: long enough to absorb a double-tap, an accidental resubmit, or a
-// deliberate flood (which would otherwise alert-bomb a real person's phone and
-// inflate the support-count KPI), but short enough that someone genuinely
-// reaching out again still gets through. It never REDUCES coverage: the first
-// request is still logged and still escalates on the monitor cron's timer if
-// unanswered, so the person stays covered throughout the cooldown.
-const SUPPORT_REQUEST_COOLDOWN_MS = 2 * 60 * 1000;
+// ---------------------------------------------------------------------------
+// Repeat / flood handling (finding M4). The rule this whole function is built
+// around: a genuine cry for help is NEVER blocked or silently dropped. Every
+// submit is recorded and the person always sees the helpline. What we limit is
+// how often a real person's phone gets paged, not whether a request exists.
+//
+//   * ATTACH: a repeat from the same member within ATTACH_WINDOW_MINUTES of a
+//     still-open ('new') request is attached to that request (repeat_count,
+//     last_repeat_at, urgency raised to the higher of the two) instead of
+//     becoming a second row -- and no second SMS/email goes out. A repeat that
+//     RAISES the urgency (say check_in -> urgent) is the one exception: that is
+//     new information the responder needs, so one "UPDATE" alert goes out. As
+//     urgency only ever rises, a single request can produce at most two such
+//     updates.
+//   * HOURLY CAP: once a company's own support contact has had
+//     COMPANY_ALERTS_PER_HOUR alerts in the last hour, further alerts route to
+//     the NTITT fallback contact instead -- a human still gets every one, but a
+//     flood (one account or many) can't alert-bomb a first-aider's phone. If the
+//     fallback isn't configured the alert goes to the company contact anyway.
+//
+// Both decisions are made inside the database by service-role-only functions
+// (private.record_support_request / private.claim_support_alert_route, migration
+// 20261222000000) under an advisory lock, so a double-tap or a parallel flood
+// can't race past them. The member never gets UPDATE on support_requests: the
+// old FOR ALL policy let a member rewrite their own row's status or
+// delivery_status over REST (e.g. mark it 'contacted' and silence escalation).
+//
+// The first request is unaffected by any of this: it is logged, alerted, and
+// still escalates on monitor-support-response-time's timer if unanswered.
+// ---------------------------------------------------------------------------
+const ATTACH_WINDOW_MINUTES = 10;
+const COMPANY_ALERTS_PER_HOUR = 3;
 
 export type SupportActionState =
   | { status: "idle" }
   | { status: "error"; message: string }
-  | { status: "success" };
+  | { status: "success"; attached?: boolean };
+
+type RecordedRequest = { id: string; attached: boolean; urgencyRaised: boolean; urgency: SupportUrgency };
+
+/**
+ * Record the request, trying each path in turn so that a failure in one never
+ * loses it:
+ *   1. private.record_support_request (service role) -- atomic attach-or-insert.
+ *   2. a plain service-role insert -- e.g. if the code deploys before the
+ *      migration, or the RPC errors for any other reason. No attach, but a
+ *      duplicate row is far better than a lost request.
+ *   3. the member's own session insert (RLS tenant-locked, C1) -- if the
+ *      service-role client itself is unavailable.
+ * Returns null only if every path failed.
+ */
+async function recordSupportRequest(row: {
+  userId: string;
+  companyId: string;
+  contactDisplayName: string | null;
+  urgency: SupportUrgency;
+  contactMethod: string | null;
+}): Promise<RecordedRequest | null> {
+  const insertRow = {
+    user_id: row.userId,
+    company_id: row.companyId,
+    contact_display_name: row.contactDisplayName,
+    urgency: row.urgency,
+    contact_method: row.contactMethod,
+  };
+
+  try {
+    const admin = createAdminClient("private");
+    try {
+      const { data, error } = await admin.rpc("record_support_request", {
+        p_user_id: row.userId,
+        p_company_id: row.companyId,
+        p_contact_display_name: row.contactDisplayName,
+        p_urgency: row.urgency,
+        p_contact_method: row.contactMethod,
+        p_attach_window_minutes: ATTACH_WINDOW_MINUTES,
+      });
+      const r = Array.isArray(data) ? data[0] : data;
+      if (!error && r?.request_id) {
+        return {
+          id: String(r.request_id),
+          attached: Boolean(r.attached),
+          urgencyRaised: Boolean(r.urgency_raised),
+          urgency: (r.urgency as SupportUrgency) ?? row.urgency,
+        };
+      }
+      console.error("[support] record_support_request failed; falling back to a direct insert", error);
+    } catch (err) {
+      console.error("[support] record_support_request threw; falling back to a direct insert", err);
+    }
+
+    const { data, error } = await admin.from("support_requests").insert(insertRow).select("id").single();
+    if (!error && data) return { id: String(data.id), attached: false, urgencyRaised: false, urgency: row.urgency };
+    console.error("[support] service-role insert failed; falling back to the session insert", error);
+  } catch (err) {
+    console.error("[support] service-role client unavailable; falling back to the session insert", err);
+  }
+
+  try {
+    const sessionClient = await createClient("private");
+    const { data, error } = await sessionClient.from("support_requests").insert(insertRow).select("id").single();
+    if (!error && data) return { id: String(data.id), attached: false, urgencyRaised: false, urgency: row.urgency };
+    console.error("[support] session insert failed -- request NOT recorded", error);
+  } catch (err) {
+    console.error("[support] session insert threw -- request NOT recorded", err);
+  }
+  return null;
+}
+
+/** Ask the DB which contact this alert goes to (and count it). Fails open to
+ *  the company's own contact: the cap is a courtesy to the first-aider, never a
+ *  reason to send nothing. */
+async function claimAlertRoute(requestId: string, companyId: string, kind: AlertKind): Promise<AlertRoute> {
+  const fallbackAvailable = Boolean(
+    process.env.NTITT_FALLBACK_CONTACT_PHONE?.trim() || process.env.NTITT_FALLBACK_CONTACT_EMAIL?.trim()
+  );
+  try {
+    const { data, error } = await createAdminClient("private").rpc("claim_support_alert_route", {
+      p_request_id: requestId,
+      p_company_id: companyId,
+      p_kind: kind,
+      p_fallback_available: fallbackAvailable,
+      p_limit_per_hour: COMPANY_ALERTS_PER_HOUR,
+    });
+    if (!error && (data === "company" || data === "fallback")) return data;
+    console.error("[support] claim_support_alert_route failed; routing to the company contact", error);
+  } catch (err) {
+    console.error("[support] claim_support_alert_route threw; routing to the company contact", err);
+  }
+  return "company";
+}
 
 export async function submitSupportRequest(
   _prevState: SupportActionState,
@@ -63,61 +184,15 @@ export async function submitSupportRequest(
   const companyId = profile.company_id;
   const { stayAnonymous, displayName, urgency, contactMethod } = parsed.data;
   const contactDisplayName = stayAnonymous ? null : displayName?.trim() || null;
+  const trimmedContactMethod = contactMethod?.trim() || null;
 
-  // Short-cooldown collapse (finding E4): if this same user already has an open
-  // ('new') request from the last SUPPORT_REQUEST_COOLDOWN_MS, treat this submit
-  // as "already in" -- return success so the user is reassured, but don't insert
-  // a duplicate row and don't re-dispatch the Twilio/email alert. Scoped to
-  // status='new' so a brand-new need after the previous one was handled still
-  // goes through, and scoped to the caller's own rows (which is all RLS exposes
-  // anyway) via the user's own session client -- no admin client, no trust in
-  // any client-supplied value. Fails OPEN: if the lookup itself errors we fall
-  // through and create the request, because silently dropping a real cry for
-  // help is the one outcome worse than a duplicate alert.
-  try {
-    const sessionClient = await createClient("private");
-    const cutoff = new Date(Date.now() - SUPPORT_REQUEST_COOLDOWN_MS).toISOString();
-    const { data: recent } = await sessionClient
-      .from("support_requests")
-      .select("id")
-      .eq("user_id", profile.id)
-      .eq("status", "new")
-      .gte("created_at", cutoff)
-      .limit(1);
-    if (recent && recent.length > 0) {
-      return { status: "success" };
-    }
-  } catch {
-    // fail open -- never block a real request on a throttle-lookup failure
-  }
-
-  // Wrapped in try/catch: createClient() throws synchronously if the
-  // URL/key are missing or malformed (node_modules/@supabase/ssr/dist/main/
-  // createServerClient.js), same gap already closed elsewhere -- this is the
-  // "Ask for Support" submit specifically, so an unrecognized failure here
-  // is worse than most: it took the user to Next's generic error page
-  // instead of this form's own "call the helpline if this is urgent."
-  // fallback, right when they may be relying on that number.
-  let request: { id: string } | null = null;
-  try {
-    const privateClient = await createClient("private");
-    const { data, error: insertError } = await privateClient
-      .from("support_requests")
-      .insert({
-        user_id: profile.id,
-        company_id: companyId,
-        contact_display_name: contactDisplayName,
-        urgency,
-        contact_method: contactMethod ?? null,
-      })
-      .select("id")
-      .single();
-    if (!insertError && data) {
-      request = data;
-    }
-  } catch {
-    request = null;
-  }
+  const request = await recordSupportRequest({
+    userId: profile.id,
+    companyId,
+    contactDisplayName,
+    urgency,
+    contactMethod: trimmedContactMethod,
+  });
 
   if (!request) {
     return {
@@ -125,6 +200,13 @@ export async function submitSupportRequest(
       message: "Something went wrong submitting this. Please call the helpline if this is urgent.",
     };
   }
+
+  // A repeat attached to the open request: recorded, no second page -- unless
+  // it raised the urgency, which the responder needs to know.
+  if (request.attached && !request.urgencyRaised) {
+    return { status: "success", attached: true };
+  }
+  const kind: AlertKind = request.attached ? "urgency_raised" : "initial";
 
   // Look up where to route the alert. The support_contact_* columns are no
   // longer readable by the RLS session (`authenticated`) client -- they were
@@ -135,11 +217,9 @@ export async function submitSupportRequest(
   // private data, and the admin client already handles every other
   // support_contact_* read (the Twilio webhook and both cron jobs).
   //
-  // Wrapped the same way as the insert above, but a failure here degrades
-  // rather than fails the action outright: the support request is already
-  // saved by this point, so a throw just means "skip the alert dispatch"
-  // the same way an already-handled "company not found" does below, not
-  // "tell the user their submission failed" -- it didn't.
+  // A failure here degrades rather than fails the action outright: the
+  // request is already saved, so a throw just means "skip the alert dispatch"
+  // -- the monitor cron still escalates it on its timer.
   let company: Pick<
     Company,
     "name" | "support_contact_name" | "support_contact_phone" | "support_contact_email"
@@ -157,29 +237,51 @@ export async function submitSupportRequest(
   }
 
   if (company) {
-    const deliveryStatus = await dispatchSupportAlert({
-      requestId: request.id,
-      company,
-      contactDisplayName,
-      urgency,
-      contactMethod: contactMethod ?? null,
-    });
+    const route = await claimAlertRoute(request.id, companyId, kind);
+    const deliveryStatus = await dispatchSupportAlert(
+      {
+        requestId: request.id,
+        company,
+        contactDisplayName,
+        // For an attached repeat this is the request's (raised) urgency.
+        urgency: request.urgency,
+        contactMethod: trimmedContactMethod,
+      },
+      { route, kind }
+    );
 
-    // Best-effort status update on an already-saved request -- same
-    // reasoning as the company lookup above, a throw here shouldn't fail
-    // the action the user already got a success response for.
+    // Best-effort status write on an already-saved request, via the service
+    // role: members no longer have UPDATE on support_requests (M4). A throw
+    // here shouldn't fail the action the user already got a success for.
     try {
-      const privateClient = await createClient("private");
-      await privateClient
-        .from("support_requests")
-        .update({ delivery_status: deliveryStatus })
-        .eq("id", request.id);
+      const admin = createAdminClient("private");
+      let toWrite: DeliveryStatus = deliveryStatus;
+      if (kind === "urgency_raised") {
+        const { data: existing } = await admin
+          .from("support_requests")
+          .select("delivery_status")
+          .eq("id", request.id)
+          .maybeSingle();
+        const prev = (existing?.delivery_status ?? {}) as Partial<DeliveryStatus>;
+        toWrite = {
+          ...deliveryStatus,
+          escalation: prev.escalation ?? deliveryStatus.escalation,
+          previous: [
+            ...(prev.previous ?? []),
+            ...(prev.sms || prev.email
+              ? [{ sms: prev.sms!, email: prev.email!, route: prev.route, kind: prev.kind }]
+              : []),
+          ],
+        };
+        if (!toWrite.escalation) delete toWrite.escalation;
+      }
+      await admin.from("support_requests").update({ delivery_status: toWrite }).eq("id", request.id);
     } catch {
       // best-effort; the request itself is already saved
     }
   }
 
-  return { status: "success" };
+  return request.attached ? { status: "success", attached: true } : { status: "success" };
 }
 
 /**

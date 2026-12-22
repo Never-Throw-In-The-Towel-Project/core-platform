@@ -10,6 +10,18 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 vi.mock("server-only", () => ({}));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
+vi.mock("next/headers", () => ({ headers: async () => new Headers({ "x-forwarded-for": "203.0.113.7, 10.0.0.1" }) }));
+
+// M5: Turnstile verification. Passes by default so the existing guest-booking
+// cases exercise the rest of the flow; the M5 block below drives it directly.
+type TurnstileResult = { ok: true } | { ok: false; reason: string };
+type TurnstileFn = (token: unknown, opts: { expectedAction: string; remoteIp?: string | null }) => Promise<TurnstileResult>;
+const verifyTurnstile = vi.fn<TurnstileFn>(async () => ({ ok: true }));
+vi.mock("@/lib/security/turnstile", () => ({
+  verifyTurnstileToken: (token: unknown, opts: { expectedAction: string; remoteIp?: string | null }) =>
+    verifyTurnstile(token, opts),
+  clientIpFrom: (h: Headers) => h.get("x-forwarded-for")?.split(",")[0]?.trim() ?? null,
+}));
 
 let profileRole: "ntitt_admin" | "hr_admin" | "employee" = "employee";
 vi.mock("@/lib/auth/dal", () => ({
@@ -204,6 +216,41 @@ describe("requestGuestBooking -- guests must give a mobile number", () => {
     await requestGuestBooking(initialRoutineState, fd(guestForm));
     const touched = updatesTo("event_bookings").filter((c) => "guest_phone" in (c.args[0] as object));
     expect(touched).toHaveLength(0);
+  });
+});
+
+describe("requestGuestBooking -- Turnstile bot check (M5)", () => {
+  const guestForm = {
+    eventId: EVENT_ID,
+    name: "Gail Guest",
+    email: "victim@example.com",
+    phone: "07400 123457",
+    "cf-turnstile-response": "tok-from-widget",
+  };
+
+  it.each([
+    ["missing_token", "Please complete the quick check and try again."],
+    ["rejected", "Please complete the quick check and try again."],
+    ["action_mismatch", "Please complete the quick check and try again."],
+    ["not_configured", "Guest booking isn’t available right now — please sign in to book."],
+    ["unavailable", "We couldn’t check this request just now — please try again, or sign in to book."],
+  ])("refuses (%s) before touching the DB or sending any email", async (reason, message) => {
+    verifyTurnstile.mockResolvedValueOnce({ ok: false, reason });
+    const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const state = await requestGuestBooking(initialRoutineState, fd(guestForm));
+    errSpy.mockRestore();
+    expect(state).toEqual({ status: "error", message });
+    expect(calls).toHaveLength(0);
+    expect(sendGuestEmail).not.toHaveBeenCalled();
+  });
+
+  it("verifies the submitted token server-side with the guest_booking action and the client IP", async () => {
+    verifyTurnstile.mockResolvedValueOnce({ ok: false, reason: "rejected" });
+    await requestGuestBooking(initialRoutineState, fd(guestForm));
+    expect(verifyTurnstile).toHaveBeenCalledWith("tok-from-widget", {
+      expectedAction: "guest_booking",
+      remoteIp: "203.0.113.7",
+    });
   });
 });
 
