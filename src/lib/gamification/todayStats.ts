@@ -110,8 +110,11 @@ export interface EngagementCounts {
   morningCount: number;
   nightCount: number;
   themedCount: number;
+  /** Completed Set Up Sunday journals, all-time. */
+  sundayCount: number;
   postCount: number;
-  /** Completed sessions all-time = "wins". */
+  /** Completed sessions all-time = "wins" (Morning + Night + Mon-Fri check-ins
+   *  + Set Up Sunday -- every day's journal counts the same). */
   winsCount: number;
   /** Highest steps on any single day, best-ever (0 if never logged). */
   maxSingleDaySteps: number;
@@ -128,6 +131,7 @@ export async function gatherEngagement(userId: string): Promise<EngagementCounts
   let morningDates: string[] = [];
   let nightDates: string[] = [];
   let themedCount = 0;
+  let sundayCount = 0;
   let postCount = 0;
   let stepEntries: { entry_date: string; steps: number }[] = [];
 
@@ -141,9 +145,9 @@ export async function gatherEngagement(userId: string): Promise<EngagementCounts
     // after ~2.7 years of daily use they cross the 1000-row cap and a single read
     // would silently drop most of the member's history -- corrupting
     // activeDayCount, streak, rank, badges and the best-ever step milestones.
-    // Ordered by the PK for deterministic paging. themed/posts are head-count
-    // queries (cap-immune), left as-is.
-    const [mornings, nights, themed, posts, steps] = await Promise.all([
+    // Ordered by the PK for deterministic paging. themed/sunday/posts are
+    // head-count queries (cap-immune), left as-is.
+    const [mornings, nights, themed, sundays, posts, steps] = await Promise.all([
       fetchAllRows<{ entry_date: string }>((from, to) =>
         privateClient
           .from("morning_entries")
@@ -167,6 +171,11 @@ export async function gatherEngagement(userId: string): Promise<EngagementCounts
         .select("id", { count: "exact", head: true })
         .eq("user_id", userId)
         .not("completed_at", "is", null),
+      privateClient
+        .from("sunday_setups")
+        .select("id", { count: "exact", head: true })
+        .eq("user_id", userId)
+        .not("completed_at", "is", null),
       publicClient
         .from("community_posts")
         .select("id", { count: "exact", head: true })
@@ -186,6 +195,7 @@ export async function gatherEngagement(userId: string): Promise<EngagementCounts
     morningDates = mornings.map((r) => r.entry_date);
     nightDates = nights.map((r) => r.entry_date);
     themedCount = themed.count ?? 0;
+    sundayCount = sundays.count ?? 0;
     postCount = posts.count ?? 0;
     stepEntries = steps.map((r) => ({ entry_date: r.entry_date, steps: r.steps }));
   } catch {
@@ -201,8 +211,9 @@ export async function gatherEngagement(userId: string): Promise<EngagementCounts
     morningCount,
     nightCount,
     themedCount,
+    sundayCount,
     postCount,
-    winsCount: morningCount + nightCount + themedCount,
+    winsCount: morningCount + nightCount + themedCount + sundayCount,
     maxSingleDaySteps: maxSingleDaySteps(stepEntries),
     bestStepStreak: bestStepLoggingStreak(stepEntries.map((e) => e.entry_date)),
   };

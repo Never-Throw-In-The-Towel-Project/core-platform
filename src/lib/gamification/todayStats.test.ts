@@ -10,6 +10,7 @@ type Dataset = {
   night_entries: { entry_date: string }[];
   step_entries: { entry_date: string; steps: number }[];
   themed_checkins: number; // head-count query
+  sunday_setups: number; // head-count query
   community_posts: number; // head-count query
 };
 let dataset: Dataset;
@@ -40,7 +41,7 @@ vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn(async () => makeCl
 const { gatherEngagement } = await import("./todayStats");
 
 beforeEach(() => {
-  dataset = { morning_entries: [], night_entries: [], step_entries: [], themed_checkins: 0, community_posts: 0 };
+  dataset = { morning_entries: [], night_entries: [], step_entries: [], themed_checkins: 0, sunday_setups: 0, community_posts: 0 };
 });
 
 describe("gatherEngagement (E6/E7 M2 -- active-day history must page past the 1000-row cap)", () => {
@@ -55,7 +56,7 @@ describe("gatherEngagement (E6/E7 M2 -- active-day history must page past the 10
 
     expect(eng.morningCount).toBe(1500);
     expect(eng.activeDayCount).toBe(1500);
-    expect(eng.winsCount).toBe(1500); // morning + night(0) + themed(0)
+    expect(eng.winsCount).toBe(1500); // morning + night(0) + themed(0) + sunday(0)
   });
 
   it("derives best-ever step milestones from the full (paged) step history", async () => {
@@ -84,5 +85,19 @@ describe("gatherEngagement (E6/E7 M2 -- active-day history must page past the 10
     expect(eng.postCount).toBe(3);
     expect(eng.nightCount).toBe(1);
     expect(eng.winsCount).toBe(8); // 0 morning + 1 night + 7 themed
+  });
+
+  it("counts each completed Set Up Sunday as a win, like every other day's journal", async () => {
+    dataset.themed_checkins = 5;
+    dataset.sunday_setups = 2;
+    dataset.morning_entries = [{ entry_date: "2026-01-01" }];
+
+    const eng = await gatherEngagement("u1");
+
+    expect(eng.sundayCount).toBe(2);
+    expect(eng.themedCount).toBe(5);
+    expect(eng.winsCount).toBe(8); // 1 morning + 0 night + 5 themed + 2 sunday
+    // Wins are not active days: Sunday never advances the 30/60/90 trigger.
+    expect(eng.activeDayCount).toBe(1);
   });
 });

@@ -26,6 +26,7 @@ export function ProgressBand({
   weekDaysIn,
   completedWeekdays,
   weeklyReviewDone,
+  sundaySetupDone = false,
   todayKey,
 }: {
   rank: Rank;
@@ -41,6 +42,8 @@ export function ProgressBand({
   weekDaysIn: number;
   completedWeekdays: Set<Weekday>;
   weeklyReviewDone: boolean;
+  /** This Sunday's Set Up Sunday is complete -- lights the Sunday cell. */
+  sundaySetupDone?: boolean;
   todayKey: DayKey;
 }) {
   const reviewTarget = activeDayCount + daysToReview;
@@ -74,6 +77,7 @@ export function ProgressBand({
               completedWeekdays={completedWeekdays}
               todayKey={todayKey}
               weeklyReviewDone={weeklyReviewDone}
+              sundaySetupDone={sundaySetupDone}
               onDark
             />
           </div>

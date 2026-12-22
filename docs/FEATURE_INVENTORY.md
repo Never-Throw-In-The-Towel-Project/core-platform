@@ -79,11 +79,11 @@ mobile, a sticky support bar + `BottomNav`.
 
 | Screen | URL | What it does | Design notes / states |
 |---|---|---|---|
-| **Today / home** | `/home` | The daily hub | Time-of-day **phase hero** (morning / themed check-in / night / weekend), each with its own copy + CTA. Top **ProgressBand**: completion ring, rank, streak, wins, badges, days-to-next-review, and the **Story Rail** (see 🔵 below). Right rail: week strip, active challenges, badges, wins board, review progress. If a 30/90-day review is due, the screen is **taken over** by that review. **Empty-ish states** everywhere degrade gracefully ("nothing done yet"). |
+| **Today / home** | `/home` | The daily hub | Time-of-day **phase hero** (morning / themed check-in / Saturday Weekly Review / Set Up Sunday / night), each with its own copy + CTA. Top **ProgressBand**: completion ring, rank, streak, wins, badges, days-to-next-review, and the **Story Rail** (see 🔵 below). Right rail: week strip, active challenges, badges, wins board, review progress. If a 30/90-day review is due, the screen is **taken over** by that review. **Empty-ish states** everywhere degrade gracefully ("nothing done yet"). |
 | **Morning Routine** | `/morning-routine` | Morning check-in | "Win the morning" framing; sleep score; "Day N" counter. |
 | **Night Routine** | `/night-routine` | Evening wind-down | The one intentionally **dark** screen; day-rating; **steps-today** field (prefilled). |
 | **Themed check-in** | `/checkin` | Today's weekday ritual | Different every weekday: Mon **goals**, Tue **podcast episode**, **Workout Wednesday** (4 difficulty tiers), Thu **quote**, **Feel-Good Friday** (echoes Monday's goals). `?day=` opens a catch-up day. |
-| **Sunday Setup** | `/sunday-setup` | Plan the week (Sun only) | Redirects to /home off-Sunday. |
+| **Set Up Sunday** | `/sunday-setup` | Sunday's journal (Sun only) | Anthony's journal page word for word: two prompts ("What can I plan or prepare…", "Is there one task…"), the "Now, relax and enjoy your Sunday." statement, then Notes. The Sunday-midday **hero** on Today (N of 2 answered), a row in the morning/evening, lights the Sunday cell in the week strip, counts as a win. **Momentum Monday** reads it back ("From your Set Up Sunday"). Redirects to /home off-Sunday. |
 | **Weekly Review** | `/weekly-review` | Reflect (Fri–Sun) | Redirects to /home outside the window. |
 
 > **Privacy tone throughout:** every routine screen reminds the member their
