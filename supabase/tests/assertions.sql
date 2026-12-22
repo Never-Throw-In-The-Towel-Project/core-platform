@@ -21,8 +21,8 @@ begin
     raise exception 'RLS disabled on % public/private table(s)', missing;
   end if;
   select count(*) into total from pg_tables where schemaname in ('public','private');
-  if total <> 49 then
-    raise exception 'expected 49 public+private tables (30+19), found %', total;
+  if total <> 50 then
+    raise exception 'expected 50 public+private tables (30+20), found %', total;
   end if;
   raise notice 'PASS  1  RLS enabled on all % public/private tables', total;
 end
@@ -3430,11 +3430,92 @@ end
 $$;
 reset role;
 
+-- ============================================================================
+-- 40. Auth Send Email hook replay guard (20261222180000_auth_hook_replay_guard).
+-- A webhook-id is accepted once per 10 minutes; a replay is refused; a released
+-- claim (failed send) can be claimed again; expired ids are pruned; and nobody
+-- but service_role can read the table or call the functions.
+-- ============================================================================
+set role service_role;
+do $$
+begin
+  if not public.claim_auth_hook_webhook_id('msg_replay_1') then
+    raise exception 'FAIL 40: first claim of a new webhook-id was refused';
+  end if;
+  if public.claim_auth_hook_webhook_id('msg_replay_1') then
+    raise exception 'FAIL 40: a replayed webhook-id was accepted';
+  end if;
+
+  perform public.release_auth_hook_webhook_id('msg_replay_1');
+  if not public.claim_auth_hook_webhook_id('msg_replay_1') then
+    raise exception 'FAIL 40: a released webhook-id could not be claimed again (retry after a failed send)';
+  end if;
+
+  -- Just inside the window: still a replay. Just outside: pruned and claimable.
+  update private.auth_hook_webhook_ids set received_at = now() - interval '9 minutes 50 seconds'
+    where webhook_id = 'msg_replay_1';
+  if public.claim_auth_hook_webhook_id('msg_replay_1') then
+    raise exception 'FAIL 40: a webhook-id seen 9m50s ago was accepted again';
+  end if;
+  insert into private.auth_hook_webhook_ids (webhook_id, received_at)
+    values ('msg_old', now() - interval '11 minutes');
+  update private.auth_hook_webhook_ids set received_at = now() - interval '10 minutes 10 seconds'
+    where webhook_id = 'msg_replay_1';
+  if not public.claim_auth_hook_webhook_id('msg_replay_1') then
+    raise exception 'FAIL 40: a webhook-id older than 10 minutes was not pruned';
+  end if;
+  if exists (select 1 from private.auth_hook_webhook_ids where webhook_id = 'msg_old') then
+    raise exception 'FAIL 40: expired webhook-ids are not pruned';
+  end if;
+
+  begin
+    perform public.claim_auth_hook_webhook_id('');
+    raise exception 'FAIL 40: an empty webhook-id was accepted';
+  exception when invalid_parameter_value then null;
+  end;
+  begin
+    perform public.claim_auth_hook_webhook_id(repeat('x', 257));
+    raise exception 'FAIL 40: an over-long webhook-id was accepted';
+  exception when invalid_parameter_value then null;
+  end;
+  raise notice 'PASS  40  auth hook replay guard: once per 10 min, replay refused, release + prune work, bad ids rejected';
+end
+$$;
+reset role;
+
+-- 40b members and anonymous callers get nothing: no table access, no RPC.
+do $$
+declare r text;
+begin
+  foreach r in array array['authenticated', 'anon'] loop
+    execute format('set local role %I', r);
+    begin
+      perform public.claim_auth_hook_webhook_id('msg_member');
+      raise exception 'FAIL 40b: % could call claim_auth_hook_webhook_id', r;
+    exception when insufficient_privilege then null;
+    end;
+    begin
+      perform public.release_auth_hook_webhook_id('msg_replay_1');
+      raise exception 'FAIL 40b: % could call release_auth_hook_webhook_id', r;
+    exception when insufficient_privilege then null;
+    end;
+    begin
+      perform 1 from private.auth_hook_webhook_ids;
+      raise exception 'FAIL 40b: % could read private.auth_hook_webhook_ids', r;
+    exception when insufficient_privilege then null;
+    end;
+    reset role;
+  end loop;
+  raise notice 'PASS  40b auth hook replay guard is service_role only (authenticated + anon denied)';
+end
+$$;
+reset role;
+
 -- ---------------------------------------------------------------------------
--- 40  Security Wave 4 PR 6 (migration 20261222000000_security_wave4_pr6).
+-- 41  Security Wave 4 PR 6 (migration 20261222000000_security_wave4_pr6).
 -- ---------------------------------------------------------------------------
 
--- 40a M4: a member can no longer UPDATE their own support request (they could
+-- 41a M4: a member can no longer UPDATE their own support request (they could
 --     mark it 'contacted' or fake delivery_status.escalation and silence the
 --     monitor cron). They can still read and file their own; the KPI trigger
 --     still fires for a member insert even with EXECUTE revoked on it.
@@ -3481,13 +3562,13 @@ begin
   if v_after is distinct from v_before + 1 then
     raise exception 'FAIL advisors: increment_support_count did not fire for a member insert (% -> %)', v_before, v_after;
   end if;
-  raise notice 'PASS  40a M4: member has no UPDATE on support_requests (status/delivery_status locked); read+insert kept; KPI trigger still fires';
+  raise notice 'PASS  41a M4: member has no UPDATE on support_requests (status/delivery_status locked); read+insert kept; KPI trigger still fires';
 end
 $$;
 reset role;
 select set_config('request.jwt.claim.sub', '', false);
 
--- 40b M4: record_support_request -- atomic attach-or-insert, service_role only.
+-- 41b M4: record_support_request -- atomic attach-or-insert, service_role only.
 set role authenticated;
 do $$
 begin
@@ -3591,11 +3672,11 @@ begin
   exception when invalid_parameter_value then null;
   end;
 
-  raise notice 'PASS  40b M4: record_support_request attaches repeats within 10 min (urgency only rises, no extra row/KPI), new request after window or once handled; service_role only';
+  raise notice 'PASS  41b M4: record_support_request attaches repeats within 10 min (urgency only rises, no extra row/KPI), new request after window or once handled; service_role only';
 end
 $$;
 
--- 40c M4: claim_support_alert_route -- above 3 company alerts an hour, route to
+-- 41c M4: claim_support_alert_route -- above 3 company alerts an hour, route to
 --     the NTITT fallback (only if configured); every claim is logged.
 do $$
 declare
@@ -3624,12 +3705,12 @@ begin
   set role service_role;
   r := private.claim_support_alert_route(req, c, 'initial', true, 3);
   if r <> 'company' then raise exception 'FAIL M4: hour-old alerts still counted (%)', r; end if;
-  raise notice 'PASS  40c M4: claim_support_alert_route: 4th company alert in an hour -> fallback; no fallback -> company; per company; 1h window';
+  raise notice 'PASS  41c M4: claim_support_alert_route: 4th company alert in an hour -> fallback; no fallback -> company; per company; 1h window';
 end
 $$;
 reset role;
 
--- 40d L4: push_subscriptions only accepts https endpoints on known push services
+-- 41d L4: push_subscriptions only accepts https endpoints on known push services
 --     (same cases as src/lib/notifications/pushEndpoint.test.ts).
 do $$
 declare
@@ -3685,11 +3766,11 @@ begin
   exception when check_violation then null;
   end;
   delete from public.push_subscriptions where user_id = u;
-  raise notice 'PASS  40d L4: push_subscriptions CHECK allows only https endpoints on known push services + well-formed keys';
+  raise notice 'PASS  41d L4: push_subscriptions CHECK allows only https endpoints on known push services + well-formed keys';
 end
 $$;
 
--- 40e Advisors: every function in public/private pins search_path; no trigger
+-- 41e Advisors: every function in public/private pins search_path; no trigger
 --     function is callable by anon/authenticated; company_headcount is not
 --     callable by anon (members keep it for the k-anon policies).
 do $$
@@ -3723,7 +3804,7 @@ begin
   if not has_function_privilege('authenticated', 'public.company_headcount(uuid)', 'EXECUTE') then
     raise exception 'FAIL advisors: members lost company_headcount (k-anon policies need it)';
   end if;
-  raise notice 'PASS  40e advisors: search_path pinned everywhere; trigger fns not API-callable; company_headcount not anon-callable';
+  raise notice 'PASS  41e advisors: search_path pinned everywhere; trigger fns not API-callable; company_headcount not anon-callable';
 end
 $$;
 

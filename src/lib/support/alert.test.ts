@@ -1,9 +1,31 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { generateAckToken, verifyAckToken, verifyTwilioSignature } from "./alert";
+import { createHmac } from "node:crypto";
 
 // alert.ts starts with `import "server-only"` -- see the matching comment
 // in aggregates.test.ts for why this needs stubbing before import.
 vi.mock("server-only", () => ({}));
+
+// The legacy-token path reads support_requests.created_at with the service-role
+// client; each test sets what that lookup returns.
+let supportRequestRow: { data: unknown; error: unknown } = { data: null, error: null };
+const fromMock = vi.fn();
+vi.mock("@/lib/supabase/admin", () => ({
+  createAdminClient: () => ({
+    from: (table: string) => {
+      fromMock(table);
+      const b = {
+        select: () => b,
+        eq: () => b,
+        maybeSingle: () => Promise.resolve(supportRequestRow),
+      };
+      return b;
+    },
+  }),
+}));
+
+const { checkAckToken, generateAckToken, verifyAckToken, verifyTwilioSignature, ACK_TOKEN_TTL_DAYS } = await import(
+  "./alert"
+);
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -15,10 +37,10 @@ describe("generateAckToken / verifyAckToken", () => {
     expect(await generateAckToken("req-1")).toBeNull();
   });
 
-  it("generates a stable, deterministic token for the same request id and secret", async () => {
+  it("generates a stable, deterministic token for the same request id, secret and time", async () => {
     vi.stubEnv("SUPPORT_ACK_TOKEN_SECRET", "test-secret");
-    const first = await generateAckToken("req-1");
-    const second = await generateAckToken("req-1");
+    const first = await generateAckToken("req-1", 1_700_000_000_000);
+    const second = await generateAckToken("req-1", 1_700_000_000_000);
     expect(first).not.toBeNull();
     expect(first).toBe(second);
   });
@@ -40,6 +62,7 @@ describe("generateAckToken / verifyAckToken", () => {
     vi.stubEnv("SUPPORT_ACK_TOKEN_SECRET", "test-secret");
     const token = await generateAckToken("req-1");
     expect(await verifyAckToken("req-1", `${token}extra`)).toBe(false);
+    expect(await verifyAckToken("req-1", "")).toBe(false);
     expect(await verifyAckToken("req-1", "not-the-right-token-at-all")).toBe(false);
   });
 
@@ -52,6 +75,71 @@ describe("generateAckToken / verifyAckToken", () => {
   it("returns false when the secret is unset even if a token is supplied", async () => {
     vi.stubEnv("SUPPORT_ACK_TOKEN_SECRET", undefined);
     expect(await verifyAckToken("req-1", "anything")).toBe(false);
+  });
+});
+
+describe("ack token expiry (30 days)", () => {
+  const DAY = 86_400_000;
+  const T0 = Date.UTC(2026, 11, 1);
+
+  it("is 30 days", () => {
+    expect(ACK_TOKEN_TTL_DAYS).toBe(30);
+  });
+
+  it("is valid just before 30 days and expired from 30 days on", async () => {
+    vi.stubEnv("SUPPORT_ACK_TOKEN_SECRET", "test-secret");
+    const token = (await generateAckToken("req-1", T0))!;
+    expect(await checkAckToken("req-1", token, T0)).toBe("valid");
+    expect(await checkAckToken("req-1", token, T0 + 30 * DAY - 1000)).toBe("valid");
+    expect(await checkAckToken("req-1", token, T0 + 30 * DAY)).toBe("expired");
+    expect(await checkAckToken("req-1", token, T0 + 90 * DAY)).toBe("expired");
+    expect(await verifyAckToken("req-1", token, T0 + 31 * DAY)).toBe(false);
+  });
+
+  it("can't be extended by editing the expiry in the link (it is covered by the signature)", async () => {
+    vi.stubEnv("SUPPORT_ACK_TOKEN_SECRET", "test-secret");
+    const token = (await generateAckToken("req-1", T0))!;
+    const [exp, sig] = token.split(".");
+    const pushedOut = `${Number(exp) + 365 * 86_400}.${sig}`;
+    expect(await checkAckToken("req-1", pushedOut, T0 + 31 * DAY)).toBe("invalid");
+    expect(await checkAckToken("req-1", pushedOut, T0)).toBe("invalid");
+  });
+
+  it("reports a forged token as invalid, never as expired", async () => {
+    vi.stubEnv("SUPPORT_ACK_TOKEN_SECRET", "test-secret");
+    expect(await checkAckToken("req-1", `1.${"0".repeat(64)}`, T0)).toBe("invalid");
+  });
+
+  describe("legacy (pre-expiry) tokens already in inboxes", () => {
+    const legacy = (id: string) => createHmac("sha256", "test-secret").update(id).digest("hex");
+
+    it("still work while the request is under 30 days old", async () => {
+      vi.stubEnv("SUPPORT_ACK_TOKEN_SECRET", "test-secret");
+      supportRequestRow = { data: { created_at: new Date(T0).toISOString() }, error: null };
+      expect(await checkAckToken("req-1", legacy("req-1"), T0 + 29 * DAY)).toBe("valid");
+      expect(fromMock).toHaveBeenCalledWith("support_requests");
+    });
+
+    it("expire once the request is 30 days old", async () => {
+      vi.stubEnv("SUPPORT_ACK_TOKEN_SECRET", "test-secret");
+      supportRequestRow = { data: { created_at: new Date(T0).toISOString() }, error: null };
+      expect(await checkAckToken("req-1", legacy("req-1"), T0 + 30 * DAY)).toBe("expired");
+    });
+
+    it("fail closed when the request can't be found or the lookup errors", async () => {
+      vi.stubEnv("SUPPORT_ACK_TOKEN_SECRET", "test-secret");
+      supportRequestRow = { data: null, error: null };
+      expect(await verifyAckToken("req-1", legacy("req-1"), T0)).toBe(false);
+      supportRequestRow = { data: null, error: { message: "boom" } };
+      expect(await verifyAckToken("req-1", legacy("req-1"), T0)).toBe(false);
+    });
+
+    it("are still bound to their own request id (no DB lookup for a bad one)", async () => {
+      vi.stubEnv("SUPPORT_ACK_TOKEN_SECRET", "test-secret");
+      fromMock.mockClear();
+      expect(await checkAckToken("req-1", legacy("req-2"), T0)).toBe("invalid");
+      expect(fromMock).not.toHaveBeenCalled();
+    });
   });
 });
 
