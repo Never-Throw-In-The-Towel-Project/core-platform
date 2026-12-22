@@ -92,6 +92,13 @@ const GROUP_DEFS: { key: string; label: string; critical: boolean; vars: string[
     vars: ["NEXT_PUBLIC_TURNSTILE_SITE_KEY", "TURNSTILE_SECRET_KEY"],
   },
   {
+    key: "opsAlerts",
+    label: "Ops alerts to Google Chat (Stripe webhook + nightly check)",
+    // Non-critical: unset only means billing alerts go to the logs alone.
+    critical: false,
+    vars: ["GOOGLE_CHAT_ALERT_WEBHOOK_URL"],
+  },
+  {
     key: "sms",
     label: "Support SMS (Twilio)",
     critical: false,
