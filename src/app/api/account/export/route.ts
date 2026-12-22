@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { verifySession, getProfile } from "@/lib/auth/dal";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { fetchAllRows } from "@/lib/supabase/fetchAll";
 
 // Right of access + portability (UK GDPR Arts. 15/20): a member downloads a
@@ -26,11 +27,12 @@ async function rows(
   client: AnyClient,
   table: string,
   warnings: string[],
-  ownUserId?: string
+  ownUserId?: string,
+  columns = "*"
 ): Promise<unknown[]> {
   try {
     return await fetchAllRows<unknown>((from, to) => {
-      let q = client.from(table).select("*");
+      let q = client.from(table).select(columns);
       if (ownUserId) q = q.eq("user_id", ownUserId);
       return q.order("id", { ascending: true }).range(from, to);
     });
@@ -44,8 +46,19 @@ export async function GET() {
   await verifySession();
   const profile = await getProfile();
 
-  const pub = await createClient();
   const priv = await createClient("private");
+  // Community posts and comments are read with the service role, filtered on
+  // the member's own verified id: members can't read user_id over PostgREST
+  // (security recon H3). It also exports removed posts, which are still data
+  // we hold about them. removed_by (the moderator's id) is left out.
+  let admin: AnyClient | null = null;
+  try {
+    admin = createAdminClient() as unknown as AnyClient;
+  } catch {
+    admin = null;
+  }
+  const ownCommunity = (table: string, columns: string) =>
+    admin ? rows(admin, table, warnings, profile.id, columns) : Promise.resolve((warnings.push(`${table}: unavailable`), []));
   const warnings: string[] = [];
 
   const [
@@ -89,8 +102,14 @@ export async function GET() {
     rows(priv, "user_routines", warnings),
     rows(priv, "user_routine_completions", warnings),
     rows(priv, "support_requests", warnings),
-    rows(pub, "community_posts", warnings, profile.id),
-    rows(pub, "community_comments", warnings, profile.id),
+    ownCommunity(
+      "community_posts",
+      "id, scope, board, company_id, body, image_url, identity_override, shared_badge_key, is_removed, removed_at, removal_reason, created_at"
+    ),
+    ownCommunity(
+      "community_comments",
+      "id, post_id, parent_comment_id, scope, company_id, body, is_removed, removed_at, created_at"
+    ),
   ]);
 
   const payload = {

@@ -20,9 +20,30 @@ const deleteUser = vi.fn(async () => {
   calls.push("deleteUser");
   return { error: null };
 });
-const chain = () => ({ update: () => ({ eq: async () => ({ error: null }) }), delete: () => ({ eq: async () => ({ error: null }) }) });
+// The member's own community photo references (H3: paths no longer carry the
+// user id, so they're found through the member's posts before those cascade).
+let ownImages: { image_url: string }[] = [{ image_url: "posts/p1.jpg" }];
+const photoUserFilter: string[] = [];
+const chain = () => ({
+  update: () => ({ eq: async () => ({ error: null }) }),
+  delete: () => ({ eq: async () => ({ error: null }) }),
+  select: () => ({
+    eq: (_col: string, uid: string) => {
+      photoUserFilter.push(uid);
+      return { not: async () => ({ data: ownImages, error: null }) };
+    },
+  }),
+});
+const removePhotos = vi.fn(async (paths: string[]) => {
+  calls.push(`deletePhotos:${paths.join(",")}`);
+  return { error: null as null | { message: string } };
+});
 vi.mock("@/lib/supabase/admin", () => ({
-  createAdminClient: () => ({ from: chain, auth: { admin: { deleteUser } } }),
+  createAdminClient: () => ({
+    from: chain,
+    storage: { from: () => ({ remove: removePhotos }) },
+    auth: { admin: { deleteUser } },
+  }),
 }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({ auth: { signOut: async () => ({}) } }) }));
 
@@ -39,14 +60,38 @@ function confirmed(): FormData {
 beforeEach(() => {
   vi.clearAllMocks();
   calls.length = 0;
+  photoUserFilter.length = 0;
+  ownImages = [{ image_url: "posts/p1.jpg" }];
 });
 
 describe("deleteAccount — H2: Stripe billing ends before the account is erased", () => {
   it("cancels Stripe billing BEFORE deleting the auth user, then signs out to /login", async () => {
     await deleteAccount(initialRoutineState, confirmed());
     expect(endStripeBillingForUser).toHaveBeenCalledWith("u1");
-    expect(calls).toEqual(["endStripeBilling", "deleteUser"]);
+    expect(calls).toEqual(["endStripeBilling", "deletePhotos:posts/p1.jpg", "deleteUser"]);
     expect(redirect).toHaveBeenCalledWith("/login?deleted=1");
+  });
+
+  it("deletes the member's community photos (found through their own posts) before the account", async () => {
+    ownImages = [
+      { image_url: "posts/p1.jpg" },
+      { image_url: "https://proj.supabase.co/storage/v1/object/public/community-images/u1/old.png" },
+    ];
+    await deleteAccount(initialRoutineState, confirmed());
+    expect(photoUserFilter).toEqual(["u1"]);
+    expect(calls).toEqual(["endStripeBilling", "deletePhotos:posts/p1.jpg,u1/old.png", "deleteUser"]);
+  });
+
+  it("still deletes the account when the photo delete fails (logged, never blocks the member's right)", async () => {
+    removePhotos.mockImplementationOnce(async (paths: string[]) => {
+      calls.push(`deletePhotos:${paths.join(",")}`);
+      return { error: { message: "storage down" } };
+    });
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    await deleteAccount(initialRoutineState, confirmed());
+    expect(calls).toEqual(["endStripeBilling", "deletePhotos:posts/p1.jpg", "deleteUser"]);
+    expect(redirect).toHaveBeenCalledWith("/login?deleted=1");
+    err.mockRestore();
   });
 
   it("ABORTS (account kept, nothing deleted) when Stripe billing can't be stopped", async () => {

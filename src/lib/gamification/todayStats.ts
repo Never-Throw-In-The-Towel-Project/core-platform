@@ -1,5 +1,6 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { fetchAllRows } from "@/lib/supabase/fetchAll";
 import { getPosts } from "@/lib/community/queries";
 import { maxSingleDaySteps, bestStepLoggingStreak } from "@/lib/steps/milestones";
@@ -132,11 +133,11 @@ export async function gatherEngagement(userId: string): Promise<EngagementCounts
   let stepEntries: { entry_date: string; steps: number }[] = [];
 
   try {
-    // Routine/check-in tables live in the `private` schema; community_posts is
-    // in `public`. They MUST be queried with the matching client or the query
-    // 404s against real PostgREST regardless of RLS (see lib/supabase/server.ts).
+    // Routine/check-in tables live in the `private` schema. They MUST be
+    // queried with the matching client or the query 404s against real
+    // PostgREST regardless of RLS (see lib/supabase/server.ts). The own-post
+    // count below uses the service role (public schema, H3).
     const privateClient = await createClient("private");
-    const publicClient = await createClient();
     // morning/night/step are PAGED (finding E6/E7): one row per day per user, so
     // after ~2.7 years of daily use they cross the 1000-row cap and a single read
     // would silently drop most of the member's history -- corrupting
@@ -167,7 +168,9 @@ export async function gatherEngagement(userId: string): Promise<EngagementCounts
         .select("id", { count: "exact", head: true })
         .eq("user_id", userId)
         .not("completed_at", "is", null),
-      publicClient
+      // Own posts, counted with the service role on the caller's own id:
+      // members can't read user_id over PostgREST (security recon H3).
+      createAdminClient()
         .from("community_posts")
         .select("id", { count: "exact", head: true })
         .eq("user_id", userId)

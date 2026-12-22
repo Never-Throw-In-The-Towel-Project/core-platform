@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { listAllContentForAdmin } from "@/lib/content/queries";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { summarizeContentItems, type AdminOverviewData } from "@/lib/admin/overviewSummary";
 
 export { emptyAdminOverview } from "@/lib/admin/overviewSummary";
@@ -53,7 +54,7 @@ export async function getAdminOverview(supabase: AnyClient): Promise<AdminOvervi
       headCount(() =>
         supabase
           .from("community_posts")
-          .select("*", { count: "exact", head: true })
+          .select("id", { count: "exact", head: true })
           .eq("board", "feed")
           .eq("is_removed", false)
       ),
@@ -61,7 +62,7 @@ export async function getAdminOverview(supabase: AnyClient): Promise<AdminOvervi
       headCount(() =>
         supabase
           .from("community_posts")
-          .select("*", { count: "exact", head: true })
+          .select("id", { count: "exact", head: true })
           .eq("board", "wins")
           .eq("is_removed", false)
       ),
@@ -69,7 +70,7 @@ export async function getAdminOverview(supabase: AnyClient): Promise<AdminOvervi
       headCount(() =>
         supabase
           .from("community_posts")
-          .select("*", { count: "exact", head: true })
+          .select("id", { count: "exact", head: true })
           .eq("is_removed", false)
           .gte("created_at", sevenDaysAgoIso)
       ),
@@ -77,16 +78,18 @@ export async function getAdminOverview(supabase: AnyClient): Promise<AdminOvervi
       headCount(() =>
         supabase
           .from("community_comments")
-          .select("*", { count: "exact", head: true })
+          .select("id", { count: "exact", head: true })
           .eq("is_removed", false)
       ),
       // 6 likes
-      headCount(() => supabase.from("community_likes").select("*", { count: "exact", head: true })),
+      // Service role: members (admins included) will only see their OWN likes
+      // (security recon H3), so the platform total is counted server-side.
+      headCount(() => createAdminClient().from("community_likes").select("id", { count: "exact", head: true })),
       // 7 badges shared to the community
       headCount(() =>
         supabase
           .from("community_posts")
-          .select("*", { count: "exact", head: true })
+          .select("id", { count: "exact", head: true })
           .eq("is_removed", false)
           .not("shared_badge_key", "is", null)
       ),
