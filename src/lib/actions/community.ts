@@ -293,7 +293,11 @@ export async function toggleCommunityLike(postId: string): Promise<{ liked: bool
   try {
     const supabase = await createClient();
 
-    const { data: existing } = await supabase
+    // Is there already a like by THIS member? Service role, filtered on the
+    // verified session id: members can't read community_likes.user_id
+    // (security recon H3). The delete and insert below still go through the
+    // member's session, so RLS decides both (own like only, Pro only).
+    const { data: existing } = await createAdminClient()
       .from("community_likes")
       .select("id")
       .eq("post_id", postId)
