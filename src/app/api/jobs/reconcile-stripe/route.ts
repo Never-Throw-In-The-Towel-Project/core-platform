@@ -16,8 +16,8 @@ import { sendReconcileAlert } from "@/lib/billing/reconcileAlert";
  *
  * Alerting: one `stripe_reconcile_alert` JSON line per orphan (capped, with the
  * full count in the summary) and one `stripe_reconcile_summary` line per run.
- * A run that found anything also sends ONE email to OPS_ALERT_EMAIL (see
- * src/lib/billing/reconcileAlert.ts), because Vercel can't alert on a log line.
+ * A run that found anything also posts ONE message to the team's Google Chat
+ * room (src/lib/billing/reconcileAlert.ts), because Vercel can't alert on a log line.
  * A run that hit errors returns 500 so the cron shows as failed in Vercel.
  */
 export const dynamic = "force-dynamic";
