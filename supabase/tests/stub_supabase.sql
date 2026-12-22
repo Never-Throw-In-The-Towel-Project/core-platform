@@ -77,3 +77,12 @@ create or replace function storage.foldername(name text) returns text[]
 -- Supabase grants schema usage on auth/storage to the platform roles.
 grant usage on schema auth to anon, authenticated, service_role;
 grant usage on schema storage to anon, authenticated, service_role;
+
+-- Supabase's default privileges grant every role full access to each new table
+-- in `public`. This replicates the part the community identity lockdown
+-- (20261222170000) depends on: authenticated starting with table-wide SELECT.
+-- Without it a missing `revoke select` would go unnoticed here, because the
+-- harness would never have granted that SELECT in the first place. (Write and
+-- anon defaults are deliberately not replicated: several older assertions
+-- treat a missing grant as the gate, where production relies on RLS alone.)
+alter default privileges in schema public grant select on tables to authenticated;

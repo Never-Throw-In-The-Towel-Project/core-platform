@@ -35,7 +35,17 @@ code is non-zero if any migration fails to apply or any assertion fails.
      `anon`/`authenticated` while branding columns stay readable.
    - `community_reports` has the `unique (post_id, reporter_user_id)` dedup
      constraint, and a genuine duplicate raises `unique_violation`.
-   - The `community-images` storage bucket and its object policies exist.
+   - The `community-images` storage bucket exists, is private, and has no
+     member storage policy (M6).
+   - Community identity lockdown (H3, section 39): members hold SELECT only on
+     the non-identifying columns of `community_posts` / `community_comments`
+     and their own likes; posting, commenting, liking, unliking and admin
+     moderation still work live as the `authenticated` role.
+
+`stub_supabase.sql` also replicates Supabase's default table-wide SELECT for
+`authenticated`, so a migration's `revoke select` is actually exercised. The
+write and anon defaults are not replicated yet (several older assertions treat a
+missing grant as the gate, where production relies on RLS).
 
 ## The paywall truth table (`entitlement_cases.json`)
 
