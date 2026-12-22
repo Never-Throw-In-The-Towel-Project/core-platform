@@ -14,7 +14,10 @@ vi.mock("@/lib/billing/notifications", () => ({ notifyCompanyPastDue }));
 const upsert = vi.fn((): Promise<{ error: { message: string } | null }> => Promise.resolve({ error: null }));
 const updateEq = vi.fn((): Promise<{ error: { message: string } | null }> => Promise.resolve({ error: null }));
 const update = vi.fn(() => ({ eq: updateEq }));
-const maybeSingle = vi.fn((): Promise<{ data: Record<string, unknown> | null }> => Promise.resolve({ data: null }));
+const maybeSingle = vi.fn(
+  (): Promise<{ data: Record<string, unknown> | null; error?: { message: string } | null }> =>
+    Promise.resolve({ data: null })
+);
 const selectEq = vi.fn(() => ({ maybeSingle }));
 const select = vi.fn(() => ({ eq: selectEq }));
 const fromMock = vi.fn(() => ({ upsert, update, select }));
@@ -63,6 +66,87 @@ describe("grantCompLicence", () => {
       (await grantCompLicence({ companyId: "co-1", seats: 0, perHeadPricePence: 0, interval: "month", collectionMethod: "invoice" })).ok
     ).toBe(false);
     expect(upsert).not.toHaveBeenCalled();
+  });
+});
+
+describe("grantCompLicence (company already set up in Stripe)", () => {
+  const terms = {
+    companyId: "co-1",
+    seats: 10,
+    perHeadPricePence: 1000,
+    interval: "month" as const,
+    collectionMethod: "invoice" as const,
+  };
+
+  /** Stripe mock; `calls` records the order of every mutation. */
+  function mockStripe(opts: { subs?: { id: string; status: string }[]; sessions?: { id: string }[]; cancelError?: Error } = {}) {
+    const calls: string[] = [];
+    const cancel = vi.fn(async (id: string) => {
+      if (opts.cancelError) throw opts.cancelError;
+      calls.push(`cancel:${id}`);
+    });
+    const expire = vi.fn(async (id: string) => void calls.push(`expire:${id}`));
+    const listSubs = vi.fn(() => opts.subs ?? []);
+    const listSessions = vi.fn(() => opts.sessions ?? []);
+    vi.mocked(getStripe).mockReturnValue({
+      subscriptions: { list: listSubs, cancel },
+      checkout: { sessions: { list: listSessions, expire } },
+    } as unknown as Stripe);
+    return { calls, cancel, listSubs, listSessions };
+  }
+
+  it("ends all Stripe billing before writing the grant, and clears the subscription from the row", async () => {
+    maybeSingle.mockResolvedValueOnce({ data: { stripe_customer_id: "cus_co1" } });
+    const stripe = mockStripe({
+      sessions: [{ id: "cs_open" }],
+      subs: [
+        { id: "sub_co1", status: "active" },
+        { id: "sub_orphan", status: "past_due" },
+        { id: "sub_dead", status: "incomplete_expired" },
+      ],
+    });
+    upsert.mockImplementationOnce(() => {
+      stripe.calls.push("upsert");
+      return Promise.resolve({ error: null });
+    });
+
+    expect((await grantCompLicence(terms)).ok).toBe(true);
+
+    expect(stripe.listSubs).toHaveBeenCalledWith(expect.objectContaining({ customer: "cus_co1" }));
+    expect(stripe.listSessions).toHaveBeenCalledWith(expect.objectContaining({ customer: "cus_co1", status: "open" }));
+    expect(stripe.calls).toEqual(["expire:cs_open", "cancel:sub_co1", "cancel:sub_orphan", "upsert"]);
+    const payload = (upsert.mock.calls as unknown[][])[0][0] as Record<string, unknown>;
+    expect(payload).toMatchObject({ status: "comp", stripe_subscription_id: null, current_period_end: null });
+    // The customer is kept for a later paid conversion.
+    expect(payload).not.toHaveProperty("stripe_customer_id");
+  });
+
+  it("refuses the grant and writes nothing when Stripe can't cancel", async () => {
+    maybeSingle.mockResolvedValueOnce({ data: { stripe_customer_id: "cus_co1" } });
+    mockStripe({ subs: [{ id: "sub_co1", status: "active" }], cancelError: new Error("stripe down") });
+    expect(await grantCompLicence(terms)).toEqual({ ok: false, error: "stripe_cancel_failed" });
+    expect(upsert).not.toHaveBeenCalled();
+  });
+
+  it("grants when the Stripe customer no longer exists (nothing left to bill)", async () => {
+    maybeSingle.mockResolvedValueOnce({ data: { stripe_customer_id: "cus_gone" } });
+    const { listSessions } = mockStripe();
+    listSessions.mockImplementationOnce(() => {
+      throw Object.assign(new Error("No such customer"), { code: "resource_missing", param: "customer" });
+    });
+    expect((await grantCompLicence(terms)).ok).toBe(true);
+  });
+
+  it("refuses the grant when the existing licence can't be read", async () => {
+    maybeSingle.mockResolvedValueOnce({ data: null, error: { message: "db down" } });
+    expect(await grantCompLicence(terms)).toEqual({ ok: false, error: "db down" });
+    expect(upsert).not.toHaveBeenCalled();
+  });
+
+  it("never touches Stripe for a company that was never set up there", async () => {
+    maybeSingle.mockResolvedValueOnce({ data: { stripe_customer_id: null } });
+    expect((await grantCompLicence(terms)).ok).toBe(true);
+    expect(getStripe).not.toHaveBeenCalled();
   });
 });
 
@@ -145,6 +229,43 @@ describe("syncCompanySubscriptionFromStripe", () => {
     // The live row is NOT overwritten with the dead sub's canceled state.
     expect(update).not.toHaveBeenCalled();
     expect(notifyCompanyPastDue).not.toHaveBeenCalled();
+  });
+
+  it.each(["canceled", "past_due", "incomplete", "paused"])(
+    "never lets a '%s' subscription overwrite a complimentary grant",
+    async (status) => {
+      maybeSingle.mockResolvedValueOnce({ data: { status: "comp", grace_until: null, stripe_subscription_id: null } });
+      expect((await syncCompanySubscriptionFromStripe(fakeSub({ status }))).ok).toBe(true);
+      expect(update).not.toHaveBeenCalled();
+      expect(notifyCompanyPastDue).not.toHaveBeenCalled();
+    }
+  );
+
+  it("still converts a complimentary company to paid when a new subscription goes live", async () => {
+    maybeSingle.mockResolvedValueOnce({ data: { status: "comp", grace_until: null, stripe_subscription_id: null } });
+    await syncCompanySubscriptionFromStripe(fakeSub({ id: "sub_new", status: "active" }));
+    const payload = (update.mock.calls as unknown[][])[0][0] as Record<string, unknown>;
+    expect(payload).toMatchObject({ status: "active", stripe_subscription_id: "sub_new" });
+  });
+
+  it("doesn't re-open access when the old sub's cancellation arrives after the comp grant was revoked", async () => {
+    maybeSingle.mockResolvedValueOnce({ data: { status: "canceled", grace_until: null, stripe_subscription_id: null } });
+    const res = await syncCompanySubscriptionFromStripe(fakeSub({ status: "canceled" }));
+    expect(res.reason).toBe("stale_subscription");
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it("still applies a cancellation of the subscription on file", async () => {
+    maybeSingle.mockResolvedValueOnce({ data: { status: "active", grace_until: null, stripe_subscription_id: "sub_co1" } });
+    await syncCompanySubscriptionFromStripe(fakeSub({ status: "canceled" }));
+    const payload = (update.mock.calls as unknown[][])[0][0] as Record<string, unknown>;
+    expect(payload).toMatchObject({ status: "canceled" });
+  });
+
+  it("throws (so Stripe retries) when the current row can't be read", async () => {
+    maybeSingle.mockResolvedValueOnce({ data: null, error: { message: "db down" } });
+    await expect(syncCompanySubscriptionFromStripe(fakeSub())).rejects.toThrow("db down");
+    expect(update).not.toHaveBeenCalled();
   });
 
   it("cancels the superseded subscription when a new live one takes over (after updating the row)", async () => {

@@ -54,6 +54,9 @@ const BILLING_NOTICE: Record<string, string> = {
   success: "Card checkout completed — the licence activates once Stripe confirms the payment (a few seconds).",
   cancelled: "Card checkout was cancelled — no subscription was created.",
   unavailable: "Billing isn't available right now (check Stripe config / the company's details).",
+  comp_granted: "Complimentary access granted. The company has no active Stripe subscription.",
+  comp_failed:
+    "Complimentary access wasn't granted. If the company has a paid licence, it may still be billing. Check the terms and try again.",
   revoke_failed: "Couldn't cancel the licence with Stripe just now — nothing was changed. Please try again in a moment.",
 };
 

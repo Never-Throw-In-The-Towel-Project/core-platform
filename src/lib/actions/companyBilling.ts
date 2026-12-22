@@ -16,7 +16,7 @@ import type { CollectionMethod } from "@/types/database";
 /**
  * Admin Centre › Companies › Billing actions (Phase 2 B2B). ntitt_admin only
  * (re-asserted here; the /admin layout also guards).
- *   - grantComplimentaryAccess — free 'comp' grant (B3).
+ *   - grantComplimentaryAccess — free 'comp' grant (B3); ends any Stripe billing first.
  *   - activateInvoiceAccess / startCardCheckout — paid Stripe licences (B4).
  *   - revokeCompanyAccess — cancel (at period end for paid; immediate for comp).
  */
@@ -56,8 +56,11 @@ export async function grantComplimentaryAccess(formData: FormData): Promise<void
   const companyId = String(formData.get("companyId") ?? "");
   if (!companyId) return;
 
-  await grantCompLicence({ companyId, ...parseTerms(formData) });
+  const res = await grantCompLicence({ companyId, ...parseTerms(formData) });
   revalidatePath(`/admin/companies/${companyId}`);
+  // Always say which way it went: a failed grant can mean the company is still
+  // being billed (see grantCompLicence).
+  redirect(`/admin/companies/${companyId}?billing=${res.ok ? "comp_granted" : "comp_failed"}`);
 }
 
 /** Activate a paid licence billed by invoice (Stripe send-invoice). */
