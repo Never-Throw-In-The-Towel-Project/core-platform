@@ -3,6 +3,7 @@ import { generateAnonHandle } from "@/lib/identity/preference";
 import { CURRENT_TERMS_VERSION } from "@/lib/legal/consent";
 
 vi.mock("server-only", () => ({}));
+vi.mock("@/lib/security/authRateLimit", () => ({ allowAuthAttempt: async () => true }));
 
 const resolveCompanyForHost = vi.fn();
 vi.mock("@/lib/tenant/resolve", () => ({

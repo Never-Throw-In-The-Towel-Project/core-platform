@@ -5,7 +5,10 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { verifySession } from "@/lib/auth/dal";
 import { isSafeRedirectPath } from "@/lib/auth/redirect";
+import { CAPTCHA_FAILED_MESSAGE, captchaTokenFrom, isCaptchaError } from "@/lib/security/authCaptcha";
+import { allowAuthAttempt } from "@/lib/security/authRateLimit";
 import { resolveLandingPath } from "@/lib/auth/landing";
+import { sendNeutrally } from "@/lib/auth/neutralSend";
 
 export type MagicLinkState =
   | { status: "idle" }
@@ -41,6 +44,9 @@ export async function signOut() {
  * so a magic-link- or invite-provisioned user who sets one can use
  * signInWithPassword instead; both sign in the same already-provisioned
  * account, this just avoids waiting on an email round-trip.
+ *
+ * Anti-enumeration: an unknown email gets the same answer, after the same time,
+ * as a member's -- see sendNeutrally (lib/auth/neutralSend.ts).
  */
 export async function signInWithMagicLink(
   _prevState: MagicLinkState,
@@ -49,6 +55,13 @@ export async function signInWithMagicLink(
   const parsed = EmailSchema.safeParse(formData.get("email"));
   if (!parsed.success) {
     return { status: "error", message: "Please enter a valid email address." };
+  }
+
+  if (!(await allowAuthAttempt("magic_link", parsed.data))) {
+    return {
+      status: "error",
+      message: "We’ve had several requests for this. Check your inbox and spam folder for a link, or try again in an hour.",
+    };
   }
 
   // Carries proxy.ts's "return here after login" target through the magic
@@ -73,15 +86,19 @@ export async function signInWithMagicLink(
     const callbackUrl = new URL("/auth/callback", process.env.NEXT_PUBLIC_SITE_URL);
     if (next) callbackUrl.searchParams.set("next", next);
     const supabase = await createClient();
-    const { error } = await supabase.auth.signInWithOtp({
-      email: parsed.data,
-      options: {
-        emailRedirectTo: callbackUrl.toString(),
-        shouldCreateUser: false,
-      },
-    });
+    const result = await sendNeutrally("magic_link", () =>
+      supabase.auth.signInWithOtp({
+        email: parsed.data,
+        options: {
+          emailRedirectTo: callbackUrl.toString(),
+          shouldCreateUser: false,
+          captchaToken: captchaTokenFrom(formData),
+        },
+      })
+    );
 
-    if (error) {
+    if (result === "captcha_failed") return { status: "error", message: CAPTCHA_FAILED_MESSAGE };
+    if (result === "unavailable") {
       return { status: "error", message: "Couldn't send the sign-in link. Please try again." };
     }
   } catch {
@@ -117,6 +134,15 @@ export async function signInWithPassword(
     return { status: "error", message: "Please enter your email and password." };
   }
 
+  // Counted for every attempt, right or wrong, so the message says nothing
+  // about whether the account exists.
+  if (!(await allowAuthAttempt("password_login", parsed.data.email))) {
+    return {
+      status: "error",
+      message: "Too many sign-in attempts. Use a sign-in link instead, or try again later.",
+    };
+  }
+
   const requestedNext = formData.get("next");
   const next =
     typeof requestedNext === "string" && isSafeRedirectPath(requestedNext) ? requestedNext : null;
@@ -128,8 +154,12 @@ export async function signInWithPassword(
   let dest = next ?? "/home";
   try {
     const supabase = await createClient();
-    const { error } = await supabase.auth.signInWithPassword(parsed.data);
+    const { error } = await supabase.auth.signInWithPassword({
+      ...parsed.data,
+      options: { captchaToken: captchaTokenFrom(formData) },
+    });
 
+    if (isCaptchaError(error)) return { status: "error", message: CAPTCHA_FAILED_MESSAGE };
     if (error) {
       return { status: "error", message: "Incorrect email or password." };
     }
@@ -223,13 +253,29 @@ export async function requestPasswordReset(
   const parsed = EmailSchema.safeParse(formData.get("email"));
   if (!parsed.success) return { status: "error", message: "Enter a valid email." };
 
+  // Counted before any lookup, so it reveals nothing about the address.
+  if (!(await allowAuthAttempt("password_reset", parsed.data))) {
+    return {
+      status: "error",
+      message: "We’ve had several requests for this. Check your inbox and spam folder for a link, or try again in an hour.",
+    };
+  }
+
   try {
     const base = process.env.NEXT_PUBLIC_SITE_URL;
     if (base) {
       const redirectTo = new URL("/auth/confirm", base);
       redirectTo.searchParams.set("next", "/reset-password");
       const supabase = await createClient();
-      await supabase.auth.resetPasswordForEmail(parsed.data, { redirectTo: redirectTo.toString() });
+      const result = await sendNeutrally("password_reset", () =>
+        supabase.auth.resetPasswordForEmail(parsed.data, {
+          redirectTo: redirectTo.toString(),
+          captchaToken: captchaTokenFrom(formData),
+        })
+      );
+      // The one failure worth showing: it is raised before any account lookup,
+      // and "check your inbox" would leave a real person waiting for nothing.
+      if (result === "captcha_failed") return { status: "error", message: CAPTCHA_FAILED_MESSAGE };
     }
   } catch {
     // Never reveal failure or existence: the user always sees the neutral "sent".

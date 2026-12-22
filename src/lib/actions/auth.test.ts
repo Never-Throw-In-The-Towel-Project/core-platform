@@ -1,10 +1,12 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
 vi.mock("server-only", () => ({}));
+vi.mock("next/server", () => ({ after: vi.fn() }));
 vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
 vi.mock("@/lib/auth/dal", () => ({ verifySession: vi.fn() }));
 vi.mock("@/lib/auth/landing", () => ({ resolveLandingPath: vi.fn() }));
 vi.mock("@/lib/auth/redirect", () => ({ isSafeRedirectPath: () => true }));
+vi.mock("@/lib/security/authRateLimit", () => ({ allowAuthAttempt: async () => true }));
 
 const resetMock = vi.fn(() => Promise.resolve({ data: {}, error: null }));
 vi.mock("@/lib/supabase/server", () => ({
@@ -20,7 +22,10 @@ function form(email: unknown): FormData {
 }
 
 describe("requestPasswordReset (forgot-password)", () => {
+  // "sent" is held back for a fixed time; don't really wait for it.
+  afterEach(() => void vi.useRealTimers());
   beforeEach(() => {
+    vi.useFakeTimers({ shouldAdvanceTime: true, advanceTimeDelta: 500 });
     vi.clearAllMocks();
     vi.stubEnv("NEXT_PUBLIC_SITE_URL", "https://app.neverthrowinthetowel.uk");
     resetMock.mockResolvedValue({ data: {}, error: null });

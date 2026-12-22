@@ -104,6 +104,8 @@ Most common:
   generate the `v1,whsec_…` secret. Then set that exact secret as
   `SUPABASE_AUTH_HOOK_SECRET` on Vercel (step 3) **and** as the Supabase project
   secret `SEND_EMAIL_HOOK_SECRET` (§1). Full steps: `docs/SMTP_SETUP.md`.
+- **CAPTCHA protection** (bot check on login, signup and reset): switch it on only
+  after the steps before it in `docs/AUTH_ABUSE_PROTECTION.md`, or nobody can sign in.
 - Exposed schemas, storage bucket policies, auth providers, redirect URLs.
 
 ## 3 · Environment variables

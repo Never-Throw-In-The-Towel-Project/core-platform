@@ -8,6 +8,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { resolveCompanyForHost } from "@/lib/tenant/resolve";
 import { DIRECT_COMPANY_ID } from "@/lib/tenant/constants";
 import { isSafeRedirectPath } from "@/lib/auth/redirect";
+import { CAPTCHA_FAILED_MESSAGE, captchaTokenFrom, isCaptchaError } from "@/lib/security/authCaptcha";
+import { allowAuthAttempt } from "@/lib/security/authRateLimit";
 import { generateAnonHandle } from "@/lib/identity/preference";
 import { CURRENT_TERMS_VERSION } from "@/lib/legal/consent";
 import { normalizePhone } from "@/lib/phone/normalize";
@@ -92,6 +94,13 @@ export async function signUp(
     return { status: "error", message: parsed.error.issues[0].message };
   }
 
+  if (!(await allowAuthAttempt("signup", parsed.data.email))) {
+    return {
+      status: "error",
+      message: "Too many sign-up attempts. Check your inbox for a confirmation email, or try again in an hour.",
+    };
+  }
+
   const requestedNext = formData.get("next");
   const next =
     typeof requestedNext === "string" && isSafeRedirectPath(requestedNext) ? requestedNext : "/onboarding";
@@ -110,6 +119,7 @@ export async function signUp(
       password: parsed.data.password,
       options: {
         emailRedirectTo: callbackUrl.toString(),
+        captchaToken: captchaTokenFrom(formData),
         data: {
           company_id: DIRECT_COMPANY_ID,
           role: "employee",
@@ -125,6 +135,7 @@ export async function signUp(
   }
 
   const { data, error } = signUpResult;
+  if (isCaptchaError(error)) return { status: "error", message: CAPTCHA_FAILED_MESSAGE };
   if (error || !data.user) {
     // Collapsed generic message, same convention as signInWithMagicLink --
     // also covers "already registered" when email confirmation is off (the
