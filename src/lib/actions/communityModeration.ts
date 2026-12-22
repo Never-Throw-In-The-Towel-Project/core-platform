@@ -42,7 +42,7 @@ export async function removeCommunityPost(
   try {
     const supabase = await createClient();
 
-    const { data: removed, error } = await supabase
+    const { data: updated, error } = await supabase
       .from("community_posts")
       .update({
         is_removed: true,
@@ -51,17 +51,31 @@ export async function removeCommunityPost(
         removal_reason: parsed.data.reason ?? null,
       })
       .eq("id", parsed.data.postId)
-      .select("image_url")
+      // `id` only: the moderation UPDATE policy (RLS) decides whether this
+      // admin may remove the post, and a returned row proves it did. The
+      // photo reference is read below with the service role, because image_url
+      // is not member-readable (security recon H3) -- admins included.
+      .select("id")
       .maybeSingle();
 
     if (error) {
       return { status: "error", message: "Something went wrong removing this post." };
     }
 
+    let removed: { image_url: string | null } | null = null;
+    if (updated) {
+      const { data: imageRow } = await createAdminClient()
+        .from("community_posts")
+        .select("image_url")
+        .eq("id", updated.id)
+        .maybeSingle();
+      removed = imageRow as { image_url: string | null } | null;
+    }
+
     // A4 residual: moderation should PURGE the member's photo, not just hide the
     // row. Delete the object from the (private) community-images bucket with the
-    // service role -- the file lives under the AUTHOR's folder, which this
-    // admin's own RLS-scoped session can't delete. Best-effort: the post is
+    // service role -- members (admins included) have no write access to the
+    // community-images bucket. Best-effort: the post is
     // already removed, so a storage failure must never fail the action.
     if (removed?.image_url) {
       try {

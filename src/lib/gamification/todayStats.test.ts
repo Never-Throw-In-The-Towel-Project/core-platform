@@ -37,6 +37,8 @@ function makeClient() {
   };
 }
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn(async () => makeClient()) }));
+// The own-post count runs with the service role on the caller's own id (H3).
+vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn(() => makeClient()) }));
 
 const { gatherEngagement } = await import("./todayStats");
 

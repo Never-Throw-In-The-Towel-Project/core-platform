@@ -6,7 +6,8 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { verifySession, getProfile } from "@/lib/auth/dal";
 import { UPGRADE_REQUIRED_STATE, hasFullAccess } from "@/lib/billing/entitlement";
-import { uploadCommunityImage } from "@/lib/community/imageUpload";
+import { randomUUID } from "node:crypto";
+import { uploadCommunityImage, deleteCommunityImages } from "@/lib/community/imageUpload";
 import { badgeLabel } from "@/lib/gamification/badges";
 import { isIdentityPreference } from "@/lib/identity/preference";
 import { type RoutineActionState } from "./routineState";
@@ -60,10 +61,16 @@ export async function submitCommunityPost(
   try {
     const supabase = await createClient();
 
+    // The post's id is chosen here, before the insert, so its photo can be
+    // stored at posts/{postId} -- a path that names the post, not the author
+    // (security recon H3), and that the feed will only ever sign for this post.
+    const postId = randomUUID();
+
     let imagePath: string | null = null;
     const image = formData.get("image");
     if (image instanceof File && image.size > 0) {
-      const result = await uploadCommunityImage(supabase, session.userId, image);
+      // Service role: members have no write policy on the posts/ namespace.
+      const result = await uploadCommunityImage(createAdminClient(), postId, image);
       if ("error" in result) {
         return { status: "error", message: result.error };
       }
@@ -76,6 +83,7 @@ export async function submitCommunityPost(
     const identityOverride = isIdentityPreference(overrideRaw) ? overrideRaw : null;
 
     const { error } = await supabase.from("community_posts").insert({
+      id: postId,
       user_id: session.userId,
       company_id: profile.company_id,
       scope: parsed.data.scope,
@@ -86,6 +94,8 @@ export async function submitCommunityPost(
     });
 
     if (error) {
+      // The insert (RLS) refused or failed: don't leave its photo behind.
+      if (imagePath) await deleteCommunityImages(createAdminClient(), [imagePath]);
       return { status: "error", message: "Something went wrong posting this. Please try again." };
     }
   } catch {
@@ -144,8 +154,9 @@ export async function shareBadgeAction(
 
     const supabase = await createClient();
 
-    // Don't let the same badge be shared twice.
-    const { data: already } = await supabase
+    // Don't let the same badge be shared twice. Service role, filtered on the
+    // caller's own verified id: members can't read user_id (security recon H3).
+    const { data: already } = await createAdminClient()
       .from("community_posts")
       .select("id")
       .eq("user_id", profile.id)

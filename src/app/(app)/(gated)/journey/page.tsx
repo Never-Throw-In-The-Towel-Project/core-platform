@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { getProfile } from "@/lib/auth/dal";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { getActiveDayCount } from "@/lib/routines/dayState";
 import { getJourneyStats, getWeeklyRatingAverages } from "@/lib/routines/journey";
 import { getMondayOfWeek, todayISODate, weekdayNameOrWeekend } from "@/lib/routines/dates";
@@ -110,7 +111,6 @@ export default async function JourneyPage() {
   let habitSummary: HabitEntrySummary = { hasAny: false, active: null };
   try {
     const supabase = await createClient("private");
-    const publicClient = await createClient();
 
     // Every read on this screen fires in ONE wave. The reviews, steps, earned
     // badges, Clean Streak summary, the 7-day sleep/rating rows and the
@@ -146,7 +146,9 @@ export default async function JourneyPage() {
       supabase.from("morning_entries").select("entry_date, sleep_score").eq("user_id", profile.id).in("entry_date", stepDates),
       supabase.from("night_entries").select("entry_date, day_rating").eq("user_id", profile.id).in("entry_date", stepDates),
       // Which badges are already on the wins board (public.community_posts).
-      publicClient
+      // Service role, filtered on the member's own verified id: members can't
+      // read user_id over PostgREST (security recon H3).
+      createAdminClient()
         .from("community_posts")
         .select("shared_badge_key")
         .eq("user_id", profile.id)

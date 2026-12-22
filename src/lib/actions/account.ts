@@ -6,6 +6,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { verifySession } from "@/lib/auth/dal";
 import { endStripeBillingForUser } from "@/lib/billing/erasure";
 import { type RoutineActionState } from "./routineState";
+import { deleteCommunityImages } from "@/lib/community/imageUpload";
 
 /**
  * Right to erasure (UK GDPR Art. 17). Deletes the caller's OWN auth account,
@@ -67,6 +68,25 @@ export async function deleteAccount(
     // otherwise survive the delete with the person's name / contact / dispatch
     // payload. Delete the caller's own requests so no residual PII remains.
     await createAdminClient("private").from("support_requests").delete().eq("user_id", uid);
+
+    // The member's community photos. Their posts cascade away with the account,
+    // but the stored files would not: delete them first, while the posts still
+    // say which files are theirs (paths no longer contain the user id -- H3).
+    // Best-effort: deleting an account is the member's right, so a storage
+    // failure is logged for follow-up rather than blocking it.
+    const { data: ownImages, error: imagesError } = await admin
+      .from("community_posts")
+      .select("image_url")
+      .eq("user_id", uid)
+      .not("image_url", "is", null);
+    if (imagesError) {
+      console.error("[deleteAccount] couldn't list community photos", imagesError);
+    } else {
+      const stored = ((ownImages as { image_url: string }[] | null) ?? []).map((row) => row.image_url);
+      if (!(await deleteCommunityImages(admin, stored))) {
+        console.error("[deleteAccount] community photo delete failed", { count: stored.length });
+      }
+    }
 
     const { error } = await admin.auth.admin.deleteUser(uid);
     if (error) {

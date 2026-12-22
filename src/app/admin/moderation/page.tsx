@@ -1,5 +1,6 @@
 import { requireNtittAdmin } from "@/lib/auth/dal";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { getRealNames } from "@/lib/community/queries";
 import { ModerationQueueItem } from "@/components/community/ModerationQueueItem";
 import type { CommunityPost, CommunityReport } from "@/types/database";
@@ -36,7 +37,10 @@ export default async function CommunityModerationPage() {
 
     if (reports && reports.length > 0) {
       const postIds = Array.from(new Set(reports.map((r) => r.post_id as string)));
-      const { data: postsData } = await supabase.from("community_posts").select("*").in("id", postIds);
+      // Service role (gated by requireNtittAdmin above): the queue shows the
+      // reported post in full, author included, and user_id / image_url /
+      // identity_override are not member-readable (security recon H3).
+      const { data: postsData } = await createAdminClient().from("community_posts").select("*").in("id", postIds);
       posts = postsData as CommunityPost[] | null;
 
       // Admins always see the REAL name -- behind the reporter AND behind the
