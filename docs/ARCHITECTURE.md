@@ -351,7 +351,7 @@ never a guess re-derived per feature.
   quiet for a week doesn't lose their place, but doesn't advance either.
   This is also the single source of truth the 30/90-Day trigger must read
   from in Phase 3 — it should never be recomputed differently there.
-- **Week-journeys** (the five weekday themed check-ins, Sunday Setup,
+- **Week-journeys** (the five weekday themed check-ins, Set Up Sunday,
   Weekly Review): pinned to the **real calendar week (Monday–Sunday)** —
   this is the accountability mechanic. There is no backfill: the themed
   check-in actions (`src/lib/actions/themedCheckin.ts`) derive "today" from
@@ -471,6 +471,46 @@ Rail's catch-up list and weekly tracker from one query.
 Individual-purchase product (a numbered physical journal, plus a streak
 counter if a digital version of that product is ever built) is out of
 scope — the current build is the corporate/company platform only.
+
+## Set Up Sunday as a day's journal (2026-12)
+
+Set Up Sunday was originally a small side form (`prep_notes` + `intention`
+columns, a suggestions list) that didn't match Anthony's printed journal and
+sat outside the week's rhythm on Today (a "Weekend" hero whose button opened
+the Weekly Review, Set Up Sunday only a text link; no row, no week-strip cell,
+not a win). It is now a day's journal exactly like Momentum Monday .. Feel Good
+Friday:
+
+- **Prompts, word for word from the journal page** live in
+  `SUNDAY_SETUP_CONFIG` (`src/lib/routines/checkinConfig.ts`) and render
+  through the same `CheckinPrompts` component as the Mon-Fri check-ins.
+  Answers are stored in `private.sunday_setups.answers` (jsonb keyed by prompt:
+  `plan_prep`, `monday_task`, `notes`) -- same wording-can-evolve rationale as
+  `themed_checkins.answers`.
+- **Own table, on purpose.** Sunday is not added to `themed_checkins` /
+  the `weekday_theme` enum: `themed_checkins` feeds the company participation
+  aggregate (HR dashboard), and Set Up Sunday has never been reported to an
+  employer. Keeping it separate keeps that boundary where it was.
+- **Legacy data kept.** `prep_notes` / `intention` stay on the table, are no
+  longer written, and were backfilled into `answers.notes`
+  (`20261207100000_sunday_setup_journal.sql`); `toSundaySetupInitial` applies
+  the same fold as a fallback.
+- **Today board.** `resolveHomePhase` returns `{ kind: "sunday_setup" }` for
+  Sunday 12:00-19:00 (replacing the old `weekend_midday`), so Set Up Sunday is
+  the hero with an "N of 2 answered" line; outside that window it's a routine
+  row. The Weekly Review (still open Fri-Sun) moves to "Also this week" on
+  Sunday. The week strip's Sunday cell lights once this Sunday's setup is
+  completed.
+- **Sunday -> Monday loop.** Rows are keyed on the Monday they prepare for
+  (`getNextMonday`), so Momentum Monday reads this week's row back as a
+  read-only "From your Set Up Sunday" card -- the same pattern as Friday
+  reading back Monday's goals. Skipped Sunday = no card, never a prompt.
+- **Wins.** A completed Set Up Sunday counts as one win
+  (`gatherEngagement.sundayCount`). It is NOT an active day: the 30/60/90-Day
+  trigger is unchanged (Morning/Night only).
+- Still Sunday-only, enforced server-side in the member's own timezone
+  (`submitSundaySetup`); no catch-up -- by Monday the day it prepared for has
+  arrived.
 
 ## Full codebase review (post-Phase 5)
 

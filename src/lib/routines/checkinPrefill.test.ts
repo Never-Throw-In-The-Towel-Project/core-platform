@@ -106,11 +106,27 @@ describe("checkin prefill mappers (E2 -- surface the saved row so a re-submit ca
       ).toMatchObject({ habitsServedWell: "sleep", oneThingToImprove: "focus", lessonsLearned: "" });
     });
 
-    it("maps the sunday setup columns", () => {
-      expect(toSundaySetupInitial(null)).toEqual({ prepNotes: "", intention: "" });
-      expect(toSundaySetupInitial({ prep_notes: "kit ready", intention: "calm" })).toEqual({
-        prepNotes: "kit ready",
-        intention: "calm",
+    it("maps the Set Up Sunday journal answers, blank for a null row", () => {
+      expect(toSundaySetupInitial(null)).toEqual({ answers: {} });
+      expect(
+        toSundaySetupInitial({
+          answers: { plan_prep: "kit ready", monday_task: "inbox zero", notes: "early night", junk: 3 },
+          prep_notes: null,
+          intention: null,
+        })
+      ).toEqual({ answers: { plan_prep: "kit ready", monday_task: "inbox zero", notes: "early night" } });
+    });
+
+    it("folds a pre-journal row's legacy text into Notes so it's never lost from view", () => {
+      expect(toSundaySetupInitial({ answers: {}, prep_notes: " kit ready ", intention: "calm" })).toEqual({
+        answers: { notes: "kit ready\n\nIntention for the week: calm" },
+      });
+      expect(toSundaySetupInitial({ prep_notes: "", intention: "calm" })).toEqual({
+        answers: { notes: "Intention for the week: calm" },
+      });
+      // Once the journal has its own Notes, the legacy columns are ignored.
+      expect(toSundaySetupInitial({ answers: { notes: "new" }, prep_notes: "old", intention: "old" })).toEqual({
+        answers: { notes: "new" },
       });
     });
   });
