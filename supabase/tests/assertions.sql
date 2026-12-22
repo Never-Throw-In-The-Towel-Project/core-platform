@@ -168,17 +168,17 @@ begin
   ) then
     raise exception 'public community-images read policy still present (A4)';
   end if;
-  -- ...replaced by an authenticated-only read policy.
-  if not exists (
-    select 1 from pg_policy
+  -- M6 (20261222170000): members have NO policy on this bucket at all. The
+  -- authenticated read policy A4 added let any member list/download every
+  -- photo; uploads, signing and deletes now all use the service role.
+  select count(*) into npol from pg_policy
     where polrelid = 'storage.objects'::regclass
-      and polname = 'authenticated users read community images'
-  ) then
-    raise exception 'authenticated community-images read policy missing (A4)';
+      and (coalesce(pg_get_expr(polqual, polrelid), '') like '%community-images%'
+           or coalesce(pg_get_expr(polwithcheck, polrelid), '') like '%community-images%');
+  if npol <> 0 then
+    raise exception 'M6: % member storage.objects policy(ies) still reach community-images', npol;
   end if;
-  select count(*) into npol from pg_policy where polrelid = 'storage.objects'::regclass;
-  if npol < 3 then raise exception 'expected >= 3 storage.objects policies, found %', npol; end if;
-  raise notice 'PASS  3  community-images bucket private + % storage.objects policies (A4)', npol;
+  raise notice 'PASS  3  community-images bucket private, no member storage policy on it (A4, M6)';
 end
 $$;
 
@@ -391,8 +391,12 @@ insert into public.community_posts (id, user_id, company_id, scope, body) values
 
 -- Supabase's project setup grants the authenticated role table privileges on
 -- public tables; replicate that so RLS -- not a missing grant -- is the gate.
-grant select, insert on public.community_comments to authenticated;
-grant select on public.community_posts to authenticated;
+-- SELECT on community_posts / community_comments is deliberately NOT re-granted
+-- table-wide: production keeps only the non-identifying columns (H3,
+-- 20261222170000), and a table-wide grant here would mask that. The comment
+-- INSERT policy reads community_posts (id, scope, company_id) as the caller, so
+-- these live tests also prove those column grants are enough.
+grant insert on public.community_comments to authenticated;
 grant select on public.profiles to authenticated;
 
 select set_config('request.jwt.claim.sub', 'a0000000-0000-0000-0000-00000000000a', false);
@@ -2885,7 +2889,7 @@ begin
     ('community_posts',    'users create their own community posts'),
     ('community_comments', 'read visible community comments'),
     ('community_comments', 'users create their own community comments'),
-    ('community_likes',    'authenticated users read community likes'),
+    ('community_likes',    'members read their own community likes'),
     ('community_likes',    'users like posts as themselves'),
     ('objects',            'authenticated users read content assets'),
     ('objects',            'authenticated users read notice media'),
@@ -2927,9 +2931,11 @@ insert into storage.objects (bucket_id, name) values
 
 -- Replicate Supabase's default table privileges for the probed objects so RLS
 -- (not a missing grant) is what decides each result.
+-- (community_posts is left out: production grants members only its
+-- non-identifying columns -- H3, 20261222170000 -- which this probe needs.)
 grant select on public.content_items, public.content_videos, public.challenges,
-  public.challenge_days, public.notices, public.daily_quotes, public.podcast_episodes,
-  public.community_posts to authenticated;
+  public.challenge_days, public.notices, public.daily_quotes, public.podcast_episodes
+  to authenticated;
 grant insert on public.community_posts to authenticated;
 grant select on storage.objects to authenticated;
 
@@ -3156,7 +3162,276 @@ select set_config('request.jwt.claim.sub', '', false);
 select set_config('request.jwt.claim.role', '', false);
 
 -- ============================================================================
--- 39. Auth Send Email hook replay guard (20261222000000_auth_hook_replay_guard).
+-- 39  COMMUNITY IDENTITY LOCKDOWN (security recon H3 + M6, 20261222170000).
+--     Members may read only the non-identifying community columns, only their
+--     OWN likes, and nothing in the community-images bucket. Posting,
+--     commenting, liking, unliking and admin moderation must still work
+--     through the member's session.
+--     Fixtures reuse Company A/B, usera, userb and the ntitt_admin from above.
+-- ============================================================================
+reset role;
+select set_config('request.jwt.claim.sub', '', false);
+select set_config('request.jwt.claim.role', '', false);
+
+-- 39a  Catalog: exactly the intended column grants, nothing table-wide.
+do $$
+declare
+  t record;
+  col record;
+  allowed text[];
+  bad text := '';
+begin
+  for t in
+    select * from (values
+      ('public.community_posts',    array['id','company_id','scope','board','body','is_removed','created_at','shared_badge_key']),
+      ('public.community_comments', array['id','post_id','parent_comment_id','scope','company_id','body','is_removed','created_at']),
+      ('public.community_likes',    array['id','post_id','created_at'])
+    ) as v(tbl, cols)
+  loop
+    allowed := t.cols;
+    if has_table_privilege('authenticated', t.tbl, 'select') then
+      bad := bad || format('%s: authenticated has table-wide SELECT; ', t.tbl);
+    end if;
+    if has_table_privilege('anon', t.tbl, 'select') then
+      bad := bad || format('%s: anon has table-wide SELECT; ', t.tbl);
+    end if;
+    for col in
+      select attname from pg_attribute
+      where attrelid = t.tbl::regclass and attnum > 0 and not attisdropped
+    loop
+      if has_column_privilege('anon', t.tbl, col.attname, 'select') then
+        bad := bad || format('%s.%s readable by anon; ', t.tbl, col.attname);
+      end if;
+      if has_column_privilege('authenticated', t.tbl, col.attname, 'select') <> (col.attname = any (allowed)) then
+        bad := bad || format('%s.%s authenticated SELECT=%s (want %s); ', t.tbl, col.attname,
+          has_column_privilege('authenticated', t.tbl, col.attname, 'select'), col.attname = any (allowed));
+      end if;
+    end loop;
+  end loop;
+  if bad <> '' then raise exception 'FAIL H3 grants: %', bad; end if;
+
+  -- Likes: the only member read policy is own-rows, still entitlement-gated.
+  if exists (select 1 from pg_policies where tablename = 'community_likes'
+             and policyname = 'authenticated users read community likes') then
+    raise exception 'FAIL H3: the read-every-like policy is still present';
+  end if;
+  if not exists (
+    select 1 from pg_policies
+    where tablename = 'community_likes' and cmd = 'SELECT'
+      and policyname = 'members read their own community likes'
+      and roles = '{authenticated}'
+      and qual like '%user_id = ( SELECT auth.uid()%' and qual like '%has_full_access()%'
+  ) or (select count(*) from pg_policies where tablename = 'community_likes' and cmd in ('SELECT', 'ALL')) <> 1 then
+    raise exception 'FAIL H3: community_likes must have exactly one SELECT policy: own rows, Pro-gated';
+  end if;
+  raise notice 'PASS  39a community posts/comments/likes: members hold only the non-identifying column grants; likes own-rows only';
+end
+$$;
+
+-- Fixtures (superuser). userb (Company B) writes an ANONYMOUS global post with
+-- a photo, a company-only post, a comment and a like. A third post is the
+-- admin's moderation target.
+insert into public.community_posts (id, user_id, company_id, scope, body, image_url, identity_override) values
+  ('39000000-0000-0000-0000-0000000000a1', 'b0000000-0000-0000-0000-00000000000b',
+   'bbbbbbbb-0000-0000-0000-000000000002', 'global', 'anonymous global post',
+   'posts/39000000-0000-0000-0000-0000000000a1.jpg', 'anonymous'),
+  ('39000000-0000-0000-0000-0000000000b2', 'b0000000-0000-0000-0000-00000000000b',
+   'bbbbbbbb-0000-0000-0000-000000000002', 'company', 'company B only', null, null),
+  ('39000000-0000-0000-0000-0000000000c3', 'b0000000-0000-0000-0000-00000000000b',
+   'bbbbbbbb-0000-0000-0000-000000000002', 'global', 'to be moderated', null, null);
+insert into public.community_comments (id, post_id, user_id, scope, company_id, body) values
+  ('39000000-0000-0000-0000-0000000000d4', '39000000-0000-0000-0000-0000000000a1',
+   'b0000000-0000-0000-0000-00000000000b', 'global', 'bbbbbbbb-0000-0000-0000-000000000002', 'author reply');
+insert into public.community_likes (id, post_id, user_id) values
+  ('39000000-0000-0000-0000-0000000000e5', '39000000-0000-0000-0000-0000000000a1', 'b0000000-0000-0000-0000-00000000000b');
+insert into storage.objects (bucket_id, name) values
+  ('community-images', 'posts/39000000-0000-0000-0000-0000000000a1.jpg'),
+  ('community-images', 'a0000000-0000-0000-0000-00000000000a/legacy.jpg');
+
+-- Replicate the production write grants (Supabase defaults) these probes use,
+-- so RLS -- not a missing grant -- decides every write. SELECT is NOT granted:
+-- the migration's column grants are what is under test.
+grant insert, delete on public.community_likes to authenticated;
+grant insert on public.community_posts, public.community_comments to authenticated;
+grant update on public.community_posts to authenticated;
+grant select, insert, delete on storage.objects to authenticated;
+
+-- 39b LIVE as usera (Company A, Pro): reads, writes, likes, storage.
+select set_config('request.jwt.claim.sub', 'a0000000-0000-0000-0000-00000000000a', false);
+select set_config('request.jwt.claim.role', 'authenticated', false);
+set role authenticated;
+do $$
+declare
+  n int;
+  my_like uuid;
+  probe text;
+  anon_post constant uuid := '39000000-0000-0000-0000-0000000000a1';
+begin
+  -- The feed's own read (MEMBER_POST_COLUMNS) and a head count still work.
+  select count(*) into n from (
+    select id, company_id, scope, board, body, is_removed, created_at, shared_badge_key
+    from public.community_posts where id = anon_post) x;
+  if n <> 1 then raise exception 'FAIL H3 live: usera cannot read the non-identifying columns of a global post (saw %)', n; end if;
+  select count(*) into n from public.community_posts;
+  if n < 1 then raise exception 'FAIL H3 live: a head count over community_posts returned nothing'; end if;
+
+  -- RLS still decides WHICH posts: Company B's company-only post stays hidden.
+  select count(*) into n from public.community_posts where id = '39000000-0000-0000-0000-0000000000b2';
+  if n <> 0 then raise exception 'FAIL H3 live: usera saw Company B''s company-only post'; end if;
+
+  -- Every identifying column is refused, read directly OR used as a filter
+  -- (PostgREST ?user_id=eq.<id> would otherwise confirm an anonymous author).
+  foreach probe in array array[
+    'select user_id from public.community_posts',
+    'select identity_override from public.community_posts',
+    'select image_url from public.community_posts',
+    'select removed_by from public.community_posts',
+    'select removal_reason from public.community_posts',
+    'select * from public.community_posts',
+    'select id from public.community_posts where user_id = ''b0000000-0000-0000-0000-00000000000b''',
+    'select id from public.community_posts where identity_override = ''anonymous''',
+    'select user_id from public.community_comments',
+    'select removed_by from public.community_comments',
+    'select * from public.community_comments',
+    'select id from public.community_comments where user_id = ''b0000000-0000-0000-0000-00000000000b''',
+    'select user_id from public.community_likes',
+    'select * from public.community_likes',
+    'select id from public.community_likes where user_id = ''b0000000-0000-0000-0000-00000000000b'''
+  ] loop
+    begin
+      execute probe;
+      raise exception 'FAIL H3 live: a member ran: %', probe;
+    exception when insufficient_privilege then null;
+    end;
+  end loop;
+
+  -- The thread read (MEMBER_COMMENT_COLUMNS) still works.
+  select count(*) into n from (
+    select id, post_id, parent_comment_id, scope, company_id, body, is_removed, created_at
+    from public.community_comments where post_id = anon_post) x;
+  if n <> 1 then raise exception 'FAIL H3 live: usera cannot read the comment on a visible post (saw %)', n; end if;
+
+  -- Commenting still works: the INSERT policy's sub-query reads
+  -- community_posts (id, scope, company_id) as usera.
+  begin
+    insert into public.community_comments (post_id, user_id, scope, company_id, body)
+    values (anon_post, 'a0000000-0000-0000-0000-00000000000a', 'global', 'bbbbbbbb-0000-0000-0000-000000000002', 'reply from A');
+  exception when others then
+    raise exception 'FAIL H3 live: a legitimate comment was blocked (%)', sqlerrm;
+  end;
+
+  -- Posting still works.
+  begin
+    insert into public.community_posts (user_id, company_id, scope, body)
+    values ('a0000000-0000-0000-0000-00000000000a', 'aaaaaaaa-0000-0000-0000-000000000001', 'global', 'post from A');
+  exception when others then
+    raise exception 'FAIL H3 live: a legitimate post was blocked (%)', sqlerrm;
+  end;
+
+  -- Likes: userb's like is invisible; usera can like, find their own like by
+  -- post, and unlike it by id; they cannot delete userb's like or like as userb.
+  select count(*) into n from public.community_likes where post_id = anon_post;
+  if n <> 0 then raise exception 'FAIL H3 live: usera can see another member''s like'; end if;
+  begin
+    insert into public.community_likes (post_id, user_id) values (anon_post, 'a0000000-0000-0000-0000-00000000000a');
+  exception when others then
+    raise exception 'FAIL H3 live: a legitimate like was blocked (%)', sqlerrm;
+  end;
+  select count(*) into n from public.community_likes where post_id = anon_post;
+  if n <> 1 then raise exception 'FAIL H3 live: usera should see exactly their own like, saw %', n; end if;
+  select id into my_like from public.community_likes where post_id = anon_post;
+  delete from public.community_likes where id = '39000000-0000-0000-0000-0000000000e5';
+  get diagnostics n = row_count;
+  if n <> 0 then raise exception 'FAIL H3 live: usera deleted userb''s like'; end if;
+  delete from public.community_likes where id = my_like;
+  get diagnostics n = row_count;
+  if n <> 1 then raise exception 'FAIL H3 live: usera could not unlike their own like (deleted %)', n; end if;
+  begin
+    insert into public.community_likes (post_id, user_id) values (anon_post, 'b0000000-0000-0000-0000-00000000000b');
+    raise exception 'FAIL H3 live: usera inserted a like as userb';
+  exception when insufficient_privilege then null;
+  end;
+
+  -- M6: no community photo is listable or downloadable with a member session,
+  -- not even one in the member's own legacy folder; and members cannot upload
+  -- into (or delete from) the bucket.
+  select count(*) into n from storage.objects where bucket_id = 'community-images';
+  if n <> 0 then raise exception 'FAIL M6 live: a member can see % community-images object(s)', n; end if;
+  begin
+    insert into storage.objects (bucket_id, name) values ('community-images', 'a0000000-0000-0000-0000-00000000000a/new.jpg');
+    raise exception 'FAIL M6 live: a member uploaded into community-images';
+  exception when insufficient_privilege then null;
+  end;
+  delete from storage.objects where bucket_id = 'community-images';
+  get diagnostics n = row_count;
+  if n <> 0 then raise exception 'FAIL M6 live: a member deleted % community-images object(s)', n; end if;
+
+  raise notice 'PASS  39b live: member reads only non-identifying columns; posting, commenting, liking and unliking work; no community-images access';
+end
+$$;
+reset role;
+
+-- The superuser view confirms nothing was lost: userb's like and both photos remain.
+do $$
+begin
+  if not exists (select 1 from public.community_likes where id = '39000000-0000-0000-0000-0000000000e5') then
+    raise exception 'FAIL H3 live: userb''s like disappeared';
+  end if;
+  if (select count(*) from storage.objects where bucket_id = 'community-images') <> 2 then
+    raise exception 'FAIL M6 live: community-images objects changed under a member session';
+  end if;
+end
+$$;
+
+-- 39c LIVE as the ntitt_admin: moderation (UPDATE ... RETURNING id) still
+-- works through the session, and admins can't read author ids either.
+select set_config('request.jwt.claim.sub', 'ee000000-0000-0000-0000-0000000000ad', false);
+select set_config('request.jwt.claim.role', 'authenticated', false);
+set role authenticated;
+do $$
+declare removed uuid;
+begin
+  update public.community_posts
+     set is_removed = true, removed_by = 'ee000000-0000-0000-0000-0000000000ad',
+         removed_at = now(), removal_reason = 'test'
+   where id = '39000000-0000-0000-0000-0000000000c3'
+  returning id into removed;
+  if removed is null then raise exception 'FAIL H3 live: the admin could not remove a post'; end if;
+  begin
+    perform user_id from public.community_posts;
+    raise exception 'FAIL H3 live: an admin session read community_posts.user_id';
+  exception when insufficient_privilege then null;
+  end;
+  raise notice 'PASS  39c live: admin moderation still works through the session; admins read no author ids either';
+end
+$$;
+reset role;
+select set_config('request.jwt.claim.sub', '', false);
+select set_config('request.jwt.claim.role', '', false);
+
+-- 39d LIVE as anon: nothing community-related is readable.
+set role anon;
+do $$
+declare probe text;
+begin
+  foreach probe in array array[
+    'select id from public.community_posts',
+    'select id from public.community_comments',
+    'select id from public.community_likes'
+  ] loop
+    begin
+      execute probe;
+      raise exception 'FAIL H3 live: anon ran: %', probe;
+    exception when insufficient_privilege then null;
+    end;
+  end loop;
+  raise notice 'PASS  39d live: anon cannot read community posts, comments or likes';
+end
+$$;
+reset role;
+
+-- ============================================================================
+-- 40. Auth Send Email hook replay guard (20261222180000_auth_hook_replay_guard).
 -- A webhook-id is accepted once per 10 minutes; a replay is refused; a released
 -- claim (failed send) can be claimed again; expired ids are pruned; and nobody
 -- but service_role can read the table or call the functions.
@@ -3165,50 +3440,50 @@ set role service_role;
 do $$
 begin
   if not public.claim_auth_hook_webhook_id('msg_replay_1') then
-    raise exception 'FAIL 39: first claim of a new webhook-id was refused';
+    raise exception 'FAIL 40: first claim of a new webhook-id was refused';
   end if;
   if public.claim_auth_hook_webhook_id('msg_replay_1') then
-    raise exception 'FAIL 39: a replayed webhook-id was accepted';
+    raise exception 'FAIL 40: a replayed webhook-id was accepted';
   end if;
 
   perform public.release_auth_hook_webhook_id('msg_replay_1');
   if not public.claim_auth_hook_webhook_id('msg_replay_1') then
-    raise exception 'FAIL 39: a released webhook-id could not be claimed again (retry after a failed send)';
+    raise exception 'FAIL 40: a released webhook-id could not be claimed again (retry after a failed send)';
   end if;
 
   -- Just inside the window: still a replay. Just outside: pruned and claimable.
   update private.auth_hook_webhook_ids set received_at = now() - interval '9 minutes 50 seconds'
     where webhook_id = 'msg_replay_1';
   if public.claim_auth_hook_webhook_id('msg_replay_1') then
-    raise exception 'FAIL 39: a webhook-id seen 9m50s ago was accepted again';
+    raise exception 'FAIL 40: a webhook-id seen 9m50s ago was accepted again';
   end if;
   insert into private.auth_hook_webhook_ids (webhook_id, received_at)
     values ('msg_old', now() - interval '11 minutes');
   update private.auth_hook_webhook_ids set received_at = now() - interval '10 minutes 10 seconds'
     where webhook_id = 'msg_replay_1';
   if not public.claim_auth_hook_webhook_id('msg_replay_1') then
-    raise exception 'FAIL 39: a webhook-id older than 10 minutes was not pruned';
+    raise exception 'FAIL 40: a webhook-id older than 10 minutes was not pruned';
   end if;
   if exists (select 1 from private.auth_hook_webhook_ids where webhook_id = 'msg_old') then
-    raise exception 'FAIL 39: expired webhook-ids are not pruned';
+    raise exception 'FAIL 40: expired webhook-ids are not pruned';
   end if;
 
   begin
     perform public.claim_auth_hook_webhook_id('');
-    raise exception 'FAIL 39: an empty webhook-id was accepted';
+    raise exception 'FAIL 40: an empty webhook-id was accepted';
   exception when invalid_parameter_value then null;
   end;
   begin
     perform public.claim_auth_hook_webhook_id(repeat('x', 257));
-    raise exception 'FAIL 39: an over-long webhook-id was accepted';
+    raise exception 'FAIL 40: an over-long webhook-id was accepted';
   exception when invalid_parameter_value then null;
   end;
-  raise notice 'PASS  39  auth hook replay guard: once per 10 min, replay refused, release + prune work, bad ids rejected';
+  raise notice 'PASS  40  auth hook replay guard: once per 10 min, replay refused, release + prune work, bad ids rejected';
 end
 $$;
 reset role;
 
--- 39b members and anonymous callers get nothing: no table access, no RPC.
+-- 40b members and anonymous callers get nothing: no table access, no RPC.
 do $$
 declare r text;
 begin
@@ -3216,22 +3491,22 @@ begin
     execute format('set local role %I', r);
     begin
       perform public.claim_auth_hook_webhook_id('msg_member');
-      raise exception 'FAIL 39b: % could call claim_auth_hook_webhook_id', r;
+      raise exception 'FAIL 40b: % could call claim_auth_hook_webhook_id', r;
     exception when insufficient_privilege then null;
     end;
     begin
       perform public.release_auth_hook_webhook_id('msg_replay_1');
-      raise exception 'FAIL 39b: % could call release_auth_hook_webhook_id', r;
+      raise exception 'FAIL 40b: % could call release_auth_hook_webhook_id', r;
     exception when insufficient_privilege then null;
     end;
     begin
       perform 1 from private.auth_hook_webhook_ids;
-      raise exception 'FAIL 39b: % could read private.auth_hook_webhook_ids', r;
+      raise exception 'FAIL 40b: % could read private.auth_hook_webhook_ids', r;
     exception when insufficient_privilege then null;
     end;
     reset role;
   end loop;
-  raise notice 'PASS  39b auth hook replay guard is service_role only (authenticated + anon denied)';
+  raise notice 'PASS  40b auth hook replay guard is service_role only (authenticated + anon denied)';
 end
 $$;
 reset role;

@@ -65,9 +65,10 @@ export interface CommentWithAuthor {
  * the service role, ONLY for the ids that session just returned, and are
  * reduced to a peer-safe display name before anything leaves this file.
  *
- * The contract migration revokes member SELECT on everything outside these two
- * lists, so a member read of user_id through PostgREST is refused. queries.test
- * asserts the session client never asks for anything outside them.
+ * The contract migration (20261222170000_community_identity_contract) revokes
+ * member SELECT on everything outside these two lists, so a member read of
+ * user_id through PostgREST is refused. queries.h3.test asserts the session
+ * client never asks for anything outside them.
  */
 export const MEMBER_POST_COLUMNS = [
   "id",

@@ -7,7 +7,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
  * and its timestamp is within 5 minutes, but a captured request can be replayed
  * verbatim inside that window. So each verified `webhook-id` is claimed for 10
  * minutes (the whole window a signed request stays acceptable, see the
- * migration 20261222000000_auth_hook_replay_guard.sql) and a second delivery of
+ * migration 20261222180000_auth_hook_replay_guard.sql) and a second delivery of
  * the same id is refused.
  *
  *   claimed      first time seen: go ahead and send.
