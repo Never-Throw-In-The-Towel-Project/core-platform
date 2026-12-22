@@ -136,7 +136,8 @@ export function CompanyBillingForm({
           Grant complimentary access
         </button>
         <p className="mt-1 text-xs text-muted">
-          Full access with no Stripe subscription — for pilots or grandfathered partners.
+          Full access with no Stripe subscription — for pilots or grandfathered partners. Any paid licence is
+          cancelled straight away, with no automatic refund.
         </p>
       </div>
     </form>

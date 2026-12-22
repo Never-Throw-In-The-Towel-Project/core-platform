@@ -83,15 +83,64 @@ function validateTerms(input: CompanyTerms): string | null {
 }
 
 /**
+ * Stop everything in Stripe that is billing a company, or could start to: expire
+ * its open Checkout links, then cancel every live subscription on its customer
+ * (not just the one on our row, so an orphan left by a failed supersede-cancel is
+ * caught too). Links go first so none can be completed after we list the
+ * subscriptions. Cancels IMMEDIATELY with no automatic refund, matching the
+ * member-erasure path (erasure.ts). Safe to retry: a re-run only sees what's left.
+ */
+async function endCompanyStripeBilling(companyId: string, customerId: string): Promise<boolean> {
+  try {
+    const stripe = getStripe();
+    for await (const session of stripe.checkout.sessions.list({ customer: customerId, status: "open", limit: 100 })) {
+      await stripe.checkout.sessions.expire(session.id);
+    }
+    for await (const sub of stripe.subscriptions.list({ customer: customerId, limit: 100 })) {
+      if (TERMINAL_STRIPE_STATUSES.has(sub.status as string)) continue;
+      await stripe.subscriptions.cancel(sub.id);
+    }
+    return true;
+  } catch (err) {
+    // The customer itself is gone from Stripe (deleted in the dashboard, which
+    // cancels its subscriptions): nothing left to bill, so this is success.
+    const { code, param } = err as { code?: string; param?: string };
+    if (code === "resource_missing" && param === "customer") return true;
+    console.error("[company-billing] could not end Stripe billing", { companyId, customerId, cause: String(err) });
+    return false;
+  }
+}
+
+/**
  * Grant a company COMPLIMENTARY full access (status 'comp' — HQ's free grant, no
  * Stripe). Records the terms for a later paid conversion. Idempotent upsert;
  * clears any prior lapse so re-granting fully restores access.
+ *
+ * If the company has ever been set up in Stripe, its billing is ended FIRST and
+ * the grant is refused if that fails: a 'comp' row must never sit on top of a
+ * subscription that is still charging. The subscription id and period end are
+ * cleared with it, so a later revoke takes the immediate no-Stripe path. The
+ * customer id is kept for a later paid conversion.
  */
 export async function grantCompLicence(input: CompanyTerms): Promise<{ ok: boolean; error?: string }> {
   const guard = validateTerms(input);
   if (guard) return { ok: false, error: guard };
 
   const admin = createAdminClient();
+  // Read directly rather than via getCompanyLicence, which reports a failed read
+  // as "no licence": here that would skip the Stripe cancellation.
+  const { data: existing, error: readError } = await admin
+    .from("company_subscriptions")
+    .select("stripe_customer_id")
+    .eq("company_id", input.companyId)
+    .maybeSingle();
+  if (readError) return { ok: false, error: readError.message };
+
+  const customerId = (existing?.stripe_customer_id as string | null | undefined) ?? null;
+  if (customerId && !(await endCompanyStripeBilling(input.companyId, customerId))) {
+    return { ok: false, error: "stripe_cancel_failed" };
+  }
+
   const { error } = await admin.from("company_subscriptions").upsert(
     {
       company_id: input.companyId,
@@ -100,6 +149,8 @@ export async function grantCompLicence(input: CompanyTerms): Promise<{ ok: boole
       per_head_price_pence: input.perHeadPricePence,
       interval: input.interval,
       status: "comp",
+      stripe_subscription_id: null,
+      current_period_end: null,
       cancel_at_period_end: false,
       grace_until: null,
       updated_at: new Date().toISOString(),
@@ -273,22 +324,33 @@ export async function syncCompanySubscriptionFromStripe(
   }
 
   const admin = createAdminClient();
-  const { data: prev } = await admin
+  const { data: prev, error: prevError } = await admin
     .from("company_subscriptions")
     .select("status, grace_until, stripe_subscription_id")
     .eq("company_id", companyId)
     .maybeSingle();
+  // Every guard below depends on this row, so never carry on without it: throw so
+  // the webhook returns 500 and Stripe retries.
+  if (prevError) throw new Error(`company_subscriptions lookup failed: ${prevError.message}`);
   const prevStatus = (prev?.status as string | null | undefined) ?? null;
   const prevSubId = (prev?.stripe_subscription_id as string | null | undefined) ?? null;
 
-  // The row tracks exactly ONE current subscription per company. When this event is
-  // for a DIFFERENT subscription than the one on file, it is either the new sub that
-  // supersedes the old (apply it, then retire the old below) or a stale terminal
-  // event from a sub we've already replaced — ignore that, or it would overwrite the
-  // live row with the dead sub's canceled/incomplete_expired state.
+  // The row tracks exactly ONE current subscription per company. A terminal event
+  // for a subscription that ISN'T the one on file is stale — we've already replaced
+  // it, or dropped it when HQ granted complimentary access. Ignore it, or it would
+  // overwrite the live row (or re-open access after a comp revoke) with the dead
+  // sub's state. A live event for a different sub is the new one superseding the
+  // old: apply it, then retire the old below.
   const isDifferentSub = Boolean(prevSubId && prevSubId !== sub.id);
-  if (isDifferentSub && TERMINAL_STRIPE_STATUSES.has(sub.status as string)) {
+  if (prev && prevSubId !== sub.id && TERMINAL_STRIPE_STATUSES.has(sub.status as string)) {
     return { ok: true, reason: "stale_subscription" };
+  }
+
+  // A complimentary grant only gives way to a subscription that is itself live
+  // (HQ converting the company to paid). Anything else, such as a first payment
+  // still 'incomplete', must not take employees' access away.
+  if (prevStatus === "comp" && sub.status !== "active" && sub.status !== "trialing") {
+    return { ok: true, reason: "comp_grant" };
   }
 
   const row = mapCompanyRowFromStripe(sub, (prev?.grace_until as string | null | undefined) ?? null);
