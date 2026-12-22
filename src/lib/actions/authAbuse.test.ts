@@ -4,6 +4,7 @@ import { CAPTCHA_FAILED_MESSAGE } from "@/lib/security/authCaptcha";
 // Every public auth form must (1) be rate limited before Supabase is called,
 // (2) pass the bot-check token on, and (3) say so when the check fails.
 vi.mock("server-only", () => ({}));
+vi.mock("next/server", () => ({ after: vi.fn() }));
 vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
 vi.mock("next/headers", () => ({ headers: async () => new Headers({ host: "neverthrowinthetowel.uk" }) }));
 vi.mock("@/lib/auth/dal", () => ({ verifySession: vi.fn() }));

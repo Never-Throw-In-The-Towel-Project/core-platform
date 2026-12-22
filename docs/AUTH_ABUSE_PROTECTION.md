@@ -29,6 +29,19 @@ password reset. Guest event booking has its own bot check
   tidied away by later attempts.
 - To change a number, edit `AUTH_RATE_LIMITS`. No migration is needed.
 
+## Keeping membership private
+
+The sign-in link and password reset forms give the same answer, after the same
+time (1.5 seconds), whether or not the email has an account
+(`src/lib/auth/neutralSend.ts`). Real send failures are logged as
+`auth_email_not_sent`, so **a member who gets no email sees no error**: look for
+that line if someone reports it.
+
+**What this can't cover:** Supabase Auth can also be called directly with the
+site's public key, and there it still answers differently for an unknown email.
+Supabase has no setting to change that. The bot check below is what stops scripts
+from doing it in bulk, so this protection isn't complete until it is on.
+
 ## Switching on the bot check
 
 **Do these in order.** With step 4 done before step 3, every login is refused.
