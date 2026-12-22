@@ -67,9 +67,9 @@ export async function GET(request: NextRequest) {
     orphans: report.orphans.length,
     errors: report.errors.length,
   };
-  const alertEmail = await sendReconcileAlert(report);
+  const chatAlert = await sendReconcileAlert(report);
   (report.orphans.length || report.errors.length ? console.error : console.log)(
-    JSON.stringify({ ...summary, alert_email: alertEmail })
+    JSON.stringify({ ...summary, chat_alert: chatAlert })
   );
 
   const status = report.errors.length ? 500 : 200;

@@ -130,12 +130,12 @@ describe("reconcile-stripe job", () => {
     expect(loggedEvents(console.error)).toContainEqual(expect.objectContaining({ event: "stripe_reconcile_failed", reason: "load_failed" }));
   });
 
-  it("hands every completed run's report to the alert email and logs the outcome", async () => {
+  it("hands every completed run's report to the Chat alert and logs the outcome", async () => {
     const report = emptyReport({ orphans: [{ kind: "unexpected_price", stripe_subscription_id: "sub_1" }] });
     runReconciliation.mockResolvedValueOnce(report);
     sendReconcileAlert.mockResolvedValueOnce("sent");
     await GET(req());
     expect(sendReconcileAlert).toHaveBeenCalledWith(report);
-    expect(loggedEvents(console.error)).toContainEqual(expect.objectContaining({ event: "stripe_reconcile_summary", alert_email: "sent" }));
+    expect(loggedEvents(console.error)).toContainEqual(expect.objectContaining({ event: "stripe_reconcile_summary", chat_alert: "sent" }));
   });
 });
