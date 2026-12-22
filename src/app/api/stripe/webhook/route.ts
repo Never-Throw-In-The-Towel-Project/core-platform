@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import type Stripe from "stripe";
 import { getStripe } from "@/lib/stripe/client";
 import { syncSubscriptionFromStripe } from "@/lib/billing/sync";
+import { postThrottledChatAlert } from "@/lib/ops/chatAlert";
 import { syncCompanySubscriptionFromStripe, isCompanyStripeCustomer } from "@/lib/billing/companyBilling";
 
 // Stripe signature verification needs the RAW body + node:crypto, so the Node
@@ -34,23 +35,42 @@ const HANDLED = new Set<string>([
  * silently stops syncing. So each 500 writes a single-line JSON record with a
  * fixed `event` key that a Vercel log alert matches on (query
  * `stripe_webhook_failed`). Ids and error text only, never payloads or PII.
+ * It also posts to the team's Google Chat room (throttled per failure reason,
+ * see src/lib/ops/chatAlert.ts), because Vercel can't alert on a log keyword.
  */
 const FAILURE_EVENT = "stripe_webhook_failed";
+/** One Chat post per failure reason per 10 minutes per instance: Stripe retries
+ *  every failed event, so an outage would otherwise flood the room. */
+const CHAT_ALERT_WINDOW_MS = 10 * 60_000;
 
 type FailureReason = "not_configured" | "handler_error" | "unexpected_error";
 
-function failed(
+async function failed(
   reason: FailureReason,
   ctx: { stripeEventId?: string; stripeEventType?: string; cause?: unknown } = {}
-): NextResponse {
+): Promise<NextResponse> {
+  const cause = ctx.cause === undefined ? null : String(ctx.cause).slice(0, 500);
   console.error(
     JSON.stringify({
       event: FAILURE_EVENT,
       reason,
       stripe_event_id: ctx.stripeEventId ?? null,
       stripe_event_type: ctx.stripeEventType ?? null,
-      cause: ctx.cause === undefined ? null : String(ctx.cause).slice(0, 500),
+      cause,
     })
+  );
+  // Never throws; bounded by its own short timeout.
+  await postThrottledChatAlert(
+    `stripe_webhook_failed:${reason}`,
+    [
+      `🚨 *Stripe webhook failed* (${reason}). Stripe will retry; if this keeps happening, subscriptions stop syncing.`,
+      ctx.stripeEventType ? `Event: ${ctx.stripeEventType} ${ctx.stripeEventId ?? ""}`.trim() : null,
+      cause ? `Cause: ${cause.slice(0, 300)}` : null,
+      "Further failures for this reason are muted for 10 minutes. Search the Vercel logs for stripe_webhook_failed.",
+    ]
+      .filter(Boolean)
+      .join("\n"),
+    CHAT_ALERT_WINDOW_MS
   );
   const message = reason === "not_configured" ? "not configured" : "handler error";
   return NextResponse.json({ error: { message } }, { status: 500 });
